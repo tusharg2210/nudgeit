@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { usePoll } from "@/components/hooks";
-import { cx } from "@/components/ui";
+import { cx, LogoMark } from "@/components/ui";
 
 type Msg = { id: number; direction: "in" | "out"; sender: string; body: string; createdAt: string };
 type Chat = { brand: string; firstName: string; item?: string; awb: string; stage: string; lang: string; takeover: boolean; telegram: string | null; messages: Msg[] };
@@ -160,6 +160,9 @@ export default function CustomerChat() {
             ))}
           </div>
         )}
+        <div className="flex items-center justify-center gap-1 bg-[#f0f2f5] pt-1.5 text-[10px] text-slate-400">
+          <LogoMark size={11} /> Powered by nudgeit
+        </div>
         <form
           onSubmit={(e) => {
             e.preventDefault();

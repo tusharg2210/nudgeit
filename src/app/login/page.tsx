@@ -25,7 +25,7 @@ function LoginForm() {
 
   return (
     <Card className="w-full max-w-sm p-6">
-      <Logo className="text-lg" />
+      <Logo className="text-xl" size={34} />
       <h1 className="mt-6 text-xl font-semibold">Ops console sign in</h1>
       <p className="mt-1 text-sm text-slate-500">For the Dellivery NDR desk.</p>
       <form onSubmit={submit} className="mt-6 space-y-4">

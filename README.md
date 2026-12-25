@@ -1,3 +1,5 @@
+<p align="center"><img src="public/brand/banner.png" alt="nudgeit" width="760"></p>
+
 # nudgeit
 
 **Rescue failed COD deliveries on chat, in the customer's language, and write the outcome back to the TMS.**

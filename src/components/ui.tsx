@@ -1,15 +1,36 @@
 import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
 }
 
-export function Logo({ className }: { className?: string }) {
+/** The nudgeit mark: an "n" that flows into a forward arrow (the nudge), with an unread-message dot. */
+export function LogoMark({ size = 28, className }: { size?: number; className?: string }) {
+  const id = useId();
   return (
-    <span className={cx("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
-      <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-600 text-sm text-white">n</span>
-      <span>nudgeit</span>
+    <svg width={size} height={size} viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#14b8a6" />
+          <stop offset="1" stopColor="#0f766e" />
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="15" fill={`url(#${id})`} />
+      <path d="M17 46V30a10 10 0 0 1 20 0v8h10" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M41 30l8 8-8 8" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="49" cy="17" r="5" fill="#fcd34d" />
+    </svg>
+  );
+}
+
+export function Logo({ className, size = 28 }: { className?: string; size?: number }) {
+  return (
+    <span className={cx("inline-flex items-center gap-2 font-bold tracking-tight text-slate-900", className)} aria-label="nudgeit">
+      <LogoMark size={size} />
+      <span>
+        nudge<span className="text-brand-600">it</span>
+      </span>
     </span>
   );
 }
