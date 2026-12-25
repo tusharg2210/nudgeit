@@ -25,6 +25,7 @@ import {
   wantsHuman,
   wantsPrepaid,
   wantsReturn,
+  cityForPincode,
 } from "./extract";
 import { findPromise } from "./guard";
 import { detectLanguage, openingLanguage } from "./lang";
@@ -512,7 +513,7 @@ export async function handleMessage(
       line1: draft.line1!,
       landmark: draft.landmark!,
       pincode: draft.pincode!,
-      city: ndr.address.city,
+      city: cityForPincode(draft.pincode!, ndr.address.pincode, ndr.address.city),
     };
     return propose(o);
   }

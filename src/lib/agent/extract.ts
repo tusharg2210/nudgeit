@@ -142,14 +142,21 @@ export function extractDate(t: string, now: Date): string | undefined {
   if (/day after tomorrow|overmorrow|\bparso\b|\bparson\b|\bparsoo\b|நாளை\s*மறுநாள்|நாளைமறுநாள்/iu.test(lower) || w("परसों|परसो").test(lower)) return istDate(now, 2);
   if (/\btomorrow\b|\btmrw\b|\btmr\b|\bkal\b|\bkaal\b|நாளை/iu.test(lower) || w("कल").test(lower)) return istDate(now, 1);
   if (/\btoday\b|\btonight\b|\baaj\b|இன்று|இன்னைக்கு/iu.test(lower) || w("आज").test(lower)) return istDate(now, 0);
+  // "next week" / "agle hafte" / "அடுத்த வாரம்": push into the following week (so validation can say it's too far)
+  const nextWeek = /next\s+week|\bagle\s+(hafte|week|hafta)|அடுத்த\s*வார/iu.test(lower) || w("अगले\\s+(हफ्ते|सप्ताह|हफ़्ते)").test(lower);
+  const nextMonth = /next\s+month|\bagle\s+(mahine|month)|அடுத்த\s*மாத/iu.test(lower) || w("अगले\\s+महीने").test(lower);
   for (const [dow, re] of WEEKDAY_WORDS) {
     if (re.test(lower)) {
-      for (let i = 0; i < 7; i++) {
+      // "next friday" said on a Friday means a week from today, not today
+      const start = nextWeek ? 7 : /\bnext\s+\p{L}+day\b/iu.test(lower) ? 1 : 0;
+      for (let i = start; i < start + 7; i++) {
         const d = istDate(now, i);
         if (weekdayOf(d) === dow) return d;
       }
     }
   }
+  if (nextMonth) return istDate(now, 30);
+  if (nextWeek) return istDate(now, 7);
   // explicit dates: "28 Dec", "28/12", "28-12"
   const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   const m1 = lower.match(/\b(\d{1,2})\s*(?:st|nd|rd|th)?\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/);
@@ -248,4 +255,19 @@ export function extractAddress(raw: string): AddressDraft {
   const line1 = keep.join(", ").trim();
   if (line1 && (/\d/.test(line1) || has(line1, ADDRESS_HINTS))) out.line1 = line1;
   return out;
+}
+
+/** Postal-district prefixes (first 3 digits) for the metros we see most. */
+const METRO_PREFIX: Record<string, string> = {
+  "110": "Delhi", "400": "Mumbai", "560": "Bengaluru", "600": "Chennai", "500": "Hyderabad", "700": "Kolkata",
+  "411": "Pune", "380": "Ahmedabad", "302": "Jaipur", "226": "Lucknow", "201": "Noida", "122": "Gurugram",
+};
+
+/**
+ * City to show for a new pincode: keep the old city if the pincode stays in the same postal district,
+ * else a known metro, else "" (unknown: we don't guess; the TMS resolves it from the pincode).
+ */
+export function cityForPincode(newPin: string, oldPin: string, oldCity: string): string {
+  if (newPin.slice(0, 3) === oldPin.slice(0, 3)) return oldCity;
+  return METRO_PREFIX[newPin.slice(0, 3)] ?? "";
 }
