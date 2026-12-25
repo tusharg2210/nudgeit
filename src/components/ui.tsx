@@ -109,6 +109,7 @@ export function timeAgo(iso: string | Date | null | undefined): string {
 
 export function duration(ms: number | null | undefined): string {
   if (ms == null) return "–";
+  if (ms < 60_000) return `${Math.max(1, Math.round(ms / 1000))} s`;
   const m = Math.round(ms / 60000);
   if (m < 60) return `${m} min`;
   return `${(m / 60).toFixed(1)} h`;
