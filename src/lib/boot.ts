@@ -17,6 +17,23 @@ export async function boot() {
   } catch (e) {
     console.error("[boot] migration failed:", e instanceof Error ? e.message : e);
   }
+  try {
+    const { ensureOpsTenant } = await import("./service/tenants");
+    const t = await ensureOpsTenant();
+    console.log(t ? `[boot] ops tenant ready (${t.id})` : "[boot] no ops tenant (set OPS_TMS_API_KEY)");
+  } catch (e) {
+    console.error("[boot] ops tenant setup failed:", e instanceof Error ? e.message : e);
+  }
+  const publicUrl = process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL;
+  if (process.env.TELEGRAM_BOT_TOKEN && publicUrl?.startsWith("https://")) {
+    try {
+      const { registerTelegramWebhook } = await import("./service/channels");
+      await registerTelegramWebhook(publicUrl);
+      console.log("[boot] telegram webhook registered");
+    } catch (e) {
+      console.error("[boot] telegram webhook failed:", e instanceof Error ? e.message : e);
+    }
+  }
   if (process.env.WORKER_ENABLED !== "false") {
     const { startWorker } = await import("./service/worker");
     startWorker();

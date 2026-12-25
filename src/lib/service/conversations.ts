@@ -287,8 +287,16 @@ export async function handleCustomerMessage(conversationId: string, text: string
       return { replies: [], conv };
     }
 
+    // Customer came back after a no-reply handoff (and ops hasn't picked it up): the agent resumes.
+    let prevState = conv.state;
+    if (conv.stage === "needs_human" && conv.handoffReason === "no_reply") {
+      prevState = { ...conv.state, stage: conv.state.pending ? "awaiting_confirmation" : "awaiting_details", unclearTurns: 0 };
+      await db().update(schema.conversations).set({ handoffReason: null }).where(eq(schema.conversations.id, conv.id));
+      conv.handoffReason = null;
+      await addTimeline(conv, "AGENT_RESUMED", "system", { reason: "customer replied after handoff" });
+    }
     const brand = await brandSettings(ndr.brand);
-    const result = await handleMessage(conv.state, text, ndrToContext(ndr), brand, portsFor(tenant, conv, ndr, opts.budgetMs ?? 20_000));
+    const result = await handleMessage(prevState, text, ndrToContext(ndr), brand, portsFor(tenant, conv, ndr, opts.budgetMs ?? 20_000));
     const s = result.state;
     const terminal = !ACTIVE.includes(s.stage);
     const intent = result.notes.find((n) => n.type === "INTENT")?.detail?.intent;

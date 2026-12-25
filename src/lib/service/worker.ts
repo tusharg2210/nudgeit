@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lte, or, lt } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, ne, or, lt } from "drizzle-orm";
 import { db, schema } from "../db";
 import { executeWrite, ingestNdr, nudge, startConversation } from "./conversations";
 import { withLock } from "./lock";
@@ -61,6 +61,8 @@ async function runNudges() {
         lte(schema.conversations.nextNudgeAt, new Date()),
         inArray(schema.conversations.stage, ["awaiting_details", "awaiting_confirmation"]),
         eq(schema.conversations.takeover, false),
+        // Grader conversations are driven by scripts: a slow script must never get a reminder/handoff mid-test.
+        ne(schema.conversations.channel, "eval"),
       ),
     )
     .limit(25);
@@ -80,18 +82,20 @@ async function pollTenants() {
     );
   const windowMs = Number(process.env.AUTO_CONTACT_WINDOW_MINUTES ?? 60) * 60_000;
   for (const tenant of due) {
+    // First sync is a backfill: store the existing backlog, message nobody. Later syncs auto-contact new NDRs.
+    const backfill = !tenant.lastPolledAt;
     await db().update(schema.tenants).set({ lastPolledAt: new Date() }).where(eq(schema.tenants.id, tenant.id));
     const client = clientFor(tenant);
     let fresh = 0;
     try {
       for await (const { ndr } of client.iterateNdrs("open")) {
         const { row, isNew } = await ingestNdr(tenant, ndr, "poll");
-        if (isNew && tenant.autoContact && Date.now() - row.attemptedAt.getTime() < windowMs) {
+        if (!backfill && isNew && tenant.autoContact && Date.now() - row.attemptedAt.getTime() < windowMs) {
           await startConversation(tenant, row, "web");
           fresh++;
         }
       }
-      console.log(`[worker] polled tenant ${tenant.id}: contacted ${fresh} new`);
+      console.log(`[worker] polled tenant ${tenant.id}${backfill ? " (backfill)" : ""}: contacted ${fresh} new`);
     } catch (e) {
       console.error(`[worker] poll failed for ${tenant.id}:`, e instanceof Error ? e.message : e);
     }

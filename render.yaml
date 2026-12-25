@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: nudgeit
+    runtime: node
+    region: frankfurt        # next to the Supabase database (eu-west-2)
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL          # Supabase Session pooler URI
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: APP_SECRET
+        generateValue: true
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: TMS_BASE_URL
+        value: https://d2fx6o52qv8n2b.cloudfront.net
+      - key: ENABLE_EVAL_HOOKS
+        value: "true"
+      - key: OPS_USERNAME
+        value: ops@dellivery.demo
+      - key: OPS_PASSWORD
+        value: nudgeit-demo
+      - key: REMINDER_AFTER_SECONDS   # demo pace; real use: 1800
+        value: "300"
+      - key: HANDOFF_AFTER_SECONDS    # demo pace; real use: 3600
+        value: "900"
