@@ -133,7 +133,9 @@ export async function metrics(days = 7) {
       optedOut: sql<number>`count(*) filter (where ${C.stage} = 'opted_out')`.mapWith(Number),
       needsHuman: sql<number>`count(*) filter (where ${C.stage} = 'needs_human')`.mapWith(Number),
       active: sql<number>`count(*) filter (where ${C.stage} in ('awaiting_details','awaiting_confirmation'))`.mapWith(Number),
-      medianResolveMs: sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from (${C.resolvedAt} - ${C.startedAt})) * 1000) filter (where ${C.outcomeAction} in ('reattempt','address_update','prepaid'))`.mapWith((v) => (v == null ? null : Number(v))),
+      resolved: sql<number>`count(*) filter (where ${C.stage} in ('resolved','closed','opted_out'))`.mapWith(Number),
+      // Time to resolve: chat start → outcome written to the TMS (or chat closed), over every resolved conversation.
+      medianResolveMs: sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from (${C.resolvedAt} - ${C.startedAt})) * 1000) filter (where ${C.resolvedAt} is not null and ${C.stage} in ('resolved','closed','opted_out'))`.mapWith((v) => (v == null ? null : Number(v))),
       medianFirstReplyMs: sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from (${C.firstReplyAt} - ${C.startedAt})) * 1000) filter (where ${C.firstReplyAt} is not null)`.mapWith((v) => (v == null ? null : Number(v))),
     })
     .from(C)

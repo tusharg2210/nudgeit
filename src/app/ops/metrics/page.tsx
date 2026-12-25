@@ -5,7 +5,7 @@ import { usePoll } from "@/components/hooks";
 import { Card, cx, duration, LANG_LABEL, OUTCOME_LABEL, REASON_LABEL } from "@/components/ui";
 
 type Metrics = {
-  days: number; contacted: number; replied: number; rescued: number; rto: number; optedOut: number; needsHuman: number; active: number;
+  days: number; contacted: number; replied: number; resolved: number; rescued: number; rto: number; optedOut: number; needsHuman: number; active: number;
   medianResolveMs: number | null; medianFirstReplyMs: number | null; rescueRate: number; replyRate: number;
   byReason: { reason: string; contacted: number; rescued: number; rto: number; human: number }[];
   byOutcome: { outcome: string; n: number }[];
@@ -59,10 +59,10 @@ export default function MetricsPage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-            <Stat label="Contacted" value={String(m.contacted)} sub={`${m.active} still in progress`} />
-            <Stat label="Replied" value={pct(m.replyRate)} sub={`median first reply ${duration(m.medianFirstReplyMs)}`} />
-            <Stat label="Rescued" value={pct(m.rescueRate)} sub={`${m.rescued} delivered-ready`} tone="good" />
-            <Stat label="Time to rescue" value={duration(m.medianResolveMs)} sub="median, chat start → TMS updated" />
+            <Stat label="Contacted" value={String(m.contacted)} sub={`${pct(m.replyRate)} replied · ${m.active} in progress`} />
+            <Stat label="Resolved" value={String(m.resolved)} sub="outcome written, or closed / opted out" />
+            <Stat label="Rescued" value={pct(m.rescueRate)} sub={`${m.rescued} re-attempt / address / prepaid`} tone="good" />
+            <Stat label="Time to resolve" value={duration(m.medianResolveMs)} sub="median, chat start → TMS updated" />
             <Stat label="Cost per rescue" value={inr(m.cost.perRescueInr)} sub="LLM + messaging" />
             <Stat label="Needs human" value={String(m.needsHuman)} sub={`${m.optedOut} opted out · ${m.rto} returns`} tone={m.needsHuman ? "warn" : undefined} />
           </div>
