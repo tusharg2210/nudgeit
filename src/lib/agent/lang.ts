@@ -23,6 +23,13 @@ const ENGLISH_WORDS = [
 ];
 
 const HINGLISH_SET = new Set(HINGLISH_WORDS);
+/** English loanwords everyone uses in Hinglish too ("naya address", "online payment"): no signal either way. */
+const NEUTRAL = new Set([
+  "address", "flat", "near", "landmark", "pincode", "pin", "road", "street", "lane", "apartment", "apartments", "residency",
+  "society", "building", "floor", "house", "tower", "sector", "colony", "block", "nagar", "delivery", "deliver", "order",
+  "courier", "cash", "online", "payment", "pay", "link", "number", "phone", "call", "ok", "okay", "please", "sorry", "thanks",
+  "thank", "you", "sir", "madam", "mart",
+]);
 const ENGLISH_SET = new Set(ENGLISH_WORDS);
 
 /**
@@ -38,6 +45,7 @@ export function detectLanguage(text: string, current: Lang): Lang {
   let hinglish = 0;
   let english = 0;
   for (const w of words) {
+    if (NEUTRAL.has(w)) continue;
     if (HINGLISH_SET.has(w)) hinglish++;
     if (ENGLISH_SET.has(w)) english++;
   }

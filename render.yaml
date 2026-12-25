@@ -17,8 +17,8 @@ services:
         sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
-      - key: APP_SECRET
-        generateValue: true
+      - key: APP_SECRET           # signs sessions + encrypts stored TMS keys; keep it stable
+        sync: false
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
       - key: TMS_BASE_URL

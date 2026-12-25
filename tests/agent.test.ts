@@ -189,6 +189,14 @@ describe("safety helpers", () => {
   });
 });
 
+describe("hinglish with english loanwords", () => {
+  it("stays hinglish when the English words are just address/payment terms", () => {
+    expect(detectLanguage("address galat tha, naya address: Flat 7, Sai Residency, near D-Mart, 411057", "hinglish")).toBe("hinglish");
+    expect(detectLanguage("online payment kar dunga", "en")).toBe("hinglish");
+    expect(detectLanguage("Please deliver to my new address tomorrow evening", "hinglish")).toBe("en");
+  });
+});
+
 describe("address city", () => {
   it("keeps the city only when the pincode stays in the same district", () => {
     expect(cityForPincode("400053", "400001", "Mumbai")).toBe("Mumbai");
