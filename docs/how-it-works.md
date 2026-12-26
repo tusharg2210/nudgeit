@@ -285,6 +285,32 @@ flowchart LR
 | `/ops/metrics` | Money saved, contacted / resolved / rescued %, time to resolve, ₹ per rescue, charts | `service/ops.ts` → `metrics()` |
 | `/ops/settings` | Per-brand tone, allowed actions, languages | `service/brands.ts` |
 
+Across the console: light / dark / system theme (sidebar), toasts for every action, `/` jumps to search, and **⌘K** opens the copilot.
+
+### The ops copilot
+
+A chat panel for the ops team. It answers from live data through five **read-only** tools, so it can look things up but never change anything.
+
+```mermaid
+flowchart LR
+    Q["Ops question<br/>(+ the conversation on screen)"] --> G["Gemini with 5 read-only tools"]
+    G -->|"get_overview · get_metrics<br/>find_conversations · get_conversation<br/>get_stuck_writes"| T["Tool runs on our server"]
+    T --> M["Mask names, phones,<br/>addresses, pincodes"]
+    M --> G
+    G --> A["Answer"]
+    A --> D{"Has a draft reply?"}
+    D -->|yes| P["Promise guard<br/>(refund / discount / free delivery)"]
+    P -->|clean| U["Shown with 'Use this reply'"]
+    P -->|promise found| X["Draft dropped, ops told why"]
+    D -->|no| S["Shown, with AWBs linked<br/>and what it looked at"]
+```
+
+- **Privacy:** the tool results are masked before they go to Gemini: known names and address parts, then phones, emails and pincodes, and house numbers inside customer messages. Dates and slots stay, so summaries still make sense.
+- **Drafts:** written in the conversation's language. The customer's first name is filled in on our server, after the AI. "Use this reply" puts the draft in the reply box; a person still reads and sends it, through the same promise guard.
+- **Cost:** copilot calls are logged with `purpose = 'copilot'`, so they never inflate cost per rescue. Metrics shows them on their own line.
+- **No AI?** If Gemini isn't configured or doesn't answer, the panel shows the live queue numbers instead.
+- Code: `service/copilot.ts` (tools, masking, loop), `app/ops/copilot.tsx` (panel), `api/ops/copilot/route.ts`.
+
 ---
 
 ## 11. The grader endpoints
@@ -318,7 +344,9 @@ They live in `src/app/api/eval/`. They use exactly the same code as real custome
 | How is personal data protected? | Masked before Gemini and in logs; the console shows the last 4 digits | `mask.ts` |
 | How do you stop promises? | Templates only, plus a 4-language guard on every outgoing message | `guard.ts`, `send()` |
 | How does STOP work everywhere? | Checked first in the engine, plus `send()` refuses opted-out customers | `engine.ts`, `send()` |
-| How do you know it works? | 33 unit tests, a chaos fake TMS, the 300-chat eval (300/300), live runs in 4 languages | `tests/`, `scripts/eval.ts` |
+| What can the ops copilot do? Could it break something? | Answer questions from live data and draft replies. Its tools are read-only, it sees masked data, and drafts pass the promise guard and still need a person to send them | Section 10, `copilot.ts` |
+| How does dark mode work without `dark:` everywhere? | The neutral colour scale is mirrored under a `.dark` class, so cards, text and borders flip together. A script in `<head>` applies the theme before first paint, so there's no flash | `globals.css`, `lib/theme.ts` |
+| How do you know it works? | 39 unit tests, a chaos fake TMS, the 300-chat eval (300/300), live runs in 4 languages | `tests/`, `scripts/eval.ts` |
 | How is cost per rescue calculated? | (Gemini tokens × price + ₹0.12 per conversation) ÷ rescued shipments. Savings = rescued × ₹175 return cost − spend | `metrics()` |
 | Why Render and not Vercel? | The worker needs an always-on process. The lock and rate limiter assume one server | Section 8 |
 | What would break at scale? | The in-memory lock and limiter assume one server. With several, move them to Postgres advisory locks or Redis. Polling would move to TMS webhooks | `lock.ts`, `limiter.ts` |

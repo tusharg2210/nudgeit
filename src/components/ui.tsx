@@ -37,10 +37,23 @@ export function Logo({ className, size = 28 }: { className?: string; size?: numb
 }
 
 /** Shared look for text inputs. */
-export const inputClass = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600";
+export const inputClass = "rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-brand-600";
 
-export function Loading({ children = "Loading…" }: { children?: ReactNode }) {
-  return <p className="text-sm text-slate-500">{children}</p>;
+/** Shimmering placeholder bars while data loads (screen readers hear "Loading"). */
+export function Loading({ rows = 4 }: { rows?: number }) {
+  return (
+    <div role="status" className="space-y-3">
+      <span className="sr-only">Loading…</span>
+      <Skeleton className="h-7 w-48" />
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className="h-14 w-full" style={{ opacity: 1 - i * 0.18 }} />
+      ))}
+    </div>
+  );
+}
+
+function Skeleton({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return <div className={cx("animate-shimmer rounded-lg bg-[linear-gradient(90deg,var(--color-slate-100)_0%,var(--color-slate-200)_50%,var(--color-slate-100)_100%)] bg-[length:200%_100%]", className)} style={style} />;
 }
 
 /** Title + one-line description at the top of an ops page, with optional controls on the right. */
@@ -56,22 +69,44 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   );
 }
 
+const AVATAR_TINTS = ["bg-brand-50 text-brand-700 dark:text-brand-300", "bg-sky-50 text-sky-700", "bg-violet-50 text-violet-700", "bg-amber-50 text-amber-700", "bg-rose-50 text-rose-700"];
+
+/** Initials in a circle; the tint is stable per name. */
+export function Avatar({ name, className }: { name: string; className?: string }) {
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+  const tint = AVATAR_TINTS[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % AVATAR_TINTS.length];
+  return <span aria-hidden="true" className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold", tint, className)}>{initials}</span>;
+}
+
+/** Friendly message for an empty list. */
+export function EmptyState({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-6 py-14 text-center">
+      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-400">
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 13h4l2 3h6l2-3h4M5 5h14l2 8v6H3v-6z" /></svg>
+      </span>
+      <p className="mt-3 font-medium text-slate-800">{title}</p>
+      <p className="mt-1 max-w-sm text-sm text-slate-500">{children}</p>
+    </div>
+  );
+}
+
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx("rounded-xl border border-slate-200 bg-white", className)}>{children}</div>;
+  return <div className={cx("rounded-xl border border-slate-200 bg-surface", className)}>{children}</div>;
 }
 
 export function Button({ variant = "primary", className, ...props }: ComponentProps<"button"> & { variant?: "primary" | "secondary" | "danger" | "ghost" }) {
   const styles = {
     primary: "bg-brand-600 text-white hover:bg-brand-700 disabled:bg-slate-300",
-    secondary: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:text-slate-400",
-    danger: "bg-rose-600 text-white hover:bg-rose-700 disabled:bg-slate-300",
+    secondary: "border border-slate-300 bg-surface text-slate-700 hover:bg-slate-50 disabled:text-slate-400",
+    danger: "bg-rose-600 text-white hover:bg-rose-700 dark:bg-[#e11d48] dark:hover:bg-[#be123c] disabled:bg-slate-300",
     ghost: "text-slate-600 hover:bg-slate-100",
   }[variant];
   return <button className={cx("inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed", styles, className)} {...props} />;
 }
 
 export function ButtonLink({ href, children, variant = "primary", className }: { href: string; children: ReactNode; variant?: "primary" | "secondary"; className?: string }) {
-  const styles = variant === "primary" ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50";
+  const styles = variant === "primary" ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-slate-300 bg-surface text-slate-700 hover:bg-slate-50";
   return (
     <Link href={href} className={cx("inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-medium transition", styles, className)}>
       {children}
@@ -92,7 +127,7 @@ export function StageBadge({ stage, takeover }: { stage: string; takeover?: bool
   const s = STAGE[stage] ?? { label: stage, cls: "bg-slate-100 text-slate-600 ring-slate-200" };
   return (
     <span className="inline-flex items-center gap-1">
-      <span className={cx("inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", s.cls)}>{s.label}</span>
+      <span className={cx("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", s.cls)}>{s.label}</span>
       {takeover && <span className="inline-flex rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-200">Ops</span>}
     </span>
   );

@@ -7,11 +7,11 @@ import type { Metrics } from "@/lib/api-types";
 
 /** Where each conversation ended up. Fixed order = fixed colour (validated categorical slots 1–5). */
 const BUCKETS = [
-  { key: "rescued", label: "Rescued", color: "#257de0" },
-  { key: "active", label: "In progress", color: "#f47230" },
-  { key: "needs_human", label: "Needs human", color: "#00b894" },
-  { key: "returned", label: "Returned (RTO)", color: "#f2a600" },
-  { key: "closed", label: "Closed / opted out", color: "#ee7fac" },
+  { key: "rescued", label: "Rescued", color: "var(--chart-1)" },
+  { key: "active", label: "In progress", color: "var(--chart-2)" },
+  { key: "needs_human", label: "Needs human", color: "var(--chart-3)" },
+  { key: "returned", label: "Returned (RTO)", color: "var(--chart-4)" },
+  { key: "closed", label: "Closed / opted out", color: "var(--chart-5)" },
 ] as const;
 type Part = { key: string; label: string; color: string; n: number };
 
@@ -46,7 +46,7 @@ function Tip({ tip, children, className, style }: { tip: string; children?: Reac
   return (
     <div className={cx("group relative", className)} style={style}>
       {children}
-      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs text-white shadow group-hover:block">{tip}</div>
+      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs text-slate-50 shadow group-hover:block">{tip}</div>
     </div>
   );
 }
@@ -161,7 +161,7 @@ export default function MetricsPage() {
     <div className="space-y-5">
       <PageHeader title="Metrics" subtitle="How many failed deliveries the agent rescued, what it cost, and what it saved.">
         <div className="flex flex-col items-end gap-1">
-          <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
+          <div className="flex rounded-lg border border-slate-300 bg-surface p-0.5 text-sm">
             {RANGES.map((r) => (
               <button
                 key={r.days}
@@ -257,6 +257,7 @@ export default function MetricsPage() {
                 <dt className="font-medium">Total spent</dt><dd className="font-medium">{inr2(m.cost.totalInr)}</dd>
                 <dt className="font-medium">Per rescued shipment</dt><dd className="font-medium">{inr2(m.cost.perRescueInr)}</dd>
                 <dt className="text-slate-500">One return (RTO) costs the brand</dt><dd>{inr(m.savings.rtoCostInr)}</dd>
+                <dt className="text-slate-500">Ops copilot ({m.cost.copilotCalls} AI calls, not part of rescue cost)</dt><dd>{inr2(m.cost.copilotInr)}</dd>
               </dl>
               <p className="mt-3 text-xs text-slate-400">The brief puts a return at ₹150–200; ₹{m.savings.rtoCostInr} is used. Messages are priced at the WhatsApp utility rate.</p>
             </Card>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { postJson, usePoll } from "@/components/hooks";
+import { toast } from "@/components/toast";
 import { ACTION_LABEL, Button, Card, inputClass, LANG_LABEL, Loading, PageHeader, timeAgo } from "@/components/ui";
 import { ACTIONS, LANGS } from "@/lib/agent/types";
 import type { Settings } from "@/lib/api-types";
@@ -12,12 +13,14 @@ const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x
 
 function BrandForm({ initial }: { initial: Brand }) {
   const [b, setB] = useState(initial);
-  const [saved, setSaved] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function save() {
+    setBusy(true);
     const r = await postJson("/api/ops/settings", b, "PUT");
-    setSaved(r.ok ? "Saved" : r.data.error ?? "Failed");
-    setTimeout(() => setSaved(null), 2500);
+    setBusy(false);
+    if (r.ok) toast(`Saved ${b.brand} settings`);
+    else toast(r.data.error ?? "Could not save", "error");
   }
 
   return (
@@ -25,8 +28,7 @@ function BrandForm({ initial }: { initial: Brand }) {
       <div className="mb-3 flex items-center justify-between">
         <h3 className="font-semibold">{b.brand}</h3>
         <div className="flex items-center gap-3">
-          {saved && <span className="text-emerald-700">{saved}</span>}
-          <Button onClick={save}>Save</Button>
+          <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-4">

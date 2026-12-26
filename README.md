@@ -27,6 +27,10 @@ The free server sleeps when idle, so the first load can take about 30 seconds.
 
 The ops team sees every conversation live. They can filter it, take over and update the TMS by hand, and track metrics.
 
+**Ops copilot (⌘K):** ops staff ask in plain words ("what needs my attention?", "summarise this chat", "draft a reply") and get answers from live data. It can only read, never change anything. Customer names, phones and addresses are masked before anything reaches the AI, and every draft is checked for refund or discount promises before it's shown.
+
+**Light and dark mode** everywhere, following the device by default.
+
 ## Feature status
 
 | Requirement | Status |
@@ -43,6 +47,8 @@ The ops team sees every conversation live. They can filter it, take over and upd
 | Bonus: Hindi and Tamil script replies | ✅ |
 | Bonus: voice for customers who don't reply | 🟡 Voice mode in the chat (speak and listen in the browser); no real phone calls |
 | Extra: Telegram bot | ✅ |
+| Extra: Ops copilot (read-only AI over live data, masked, drafts checked for promises) | ✅ ⌘K in the ops console |
+| Extra: Light / dark / system theme | ✅ |
 
 ## Grader endpoints
 
@@ -78,6 +84,8 @@ Diagrams, data model and trade-offs: **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 **Inside the product:** most messages are understood by plain rules. Gemini is called only when the rules can't read a message. It gets masked text (no phone numbers, names or addresses), returns JSON only, and never writes what the customer sees. Customer replies come from reviewed templates. In the 300-sample eval, Gemini was called 0 times.
 
+The ops copilot also uses Gemini, with read-only tools (overview, metrics, find conversations, one conversation, stuck TMS writes). It sees masked data only, and its usage is logged separately so it never counts toward cost per rescue. Its drafts are only suggestions: a person reads and sends them.
+
 **Building it:** written with Claude Code (Claude Opus 5.5).
 
 | Date | Used for | Checked by |
@@ -86,6 +94,8 @@ Diagrams, data model and trade-offs: **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 | 25 Dec | Agent, TMS client, ops console, chat, Telegram, eval, tests | Unit tests, the 300-sample eval, a fake TMS that fails on purpose, live runs in 4 languages |
 | 25 Dec | Bugs found in live testing (opt-out, dates, city, language switching) | A test and a live re-run for each fix |
 | 25–26 Dec | Deployment, docs, logo, sidebar UI | Live checks in an incognito browser |
+| 26 Dec | Refactor (shared constants, dead code removed) | Golden replies for all 300 samples identical before and after, eval, tests |
+| 26 Dec | Dark mode, ops copilot, UI polish | Unit tests for masking and the promise check, screenshots of every page in both themes |
 
 No secrets were shared with the AI or committed to the repo.
 

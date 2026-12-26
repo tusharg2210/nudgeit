@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { postJson, usePoll } from "@/components/hooks";
-import { Button, Card, inputClass, LANG_LABEL, Loading, OUTCOME_LABEL, PageHeader, REASON_LABEL, StageBadge, timeAgo } from "@/components/ui";
+import { toast } from "@/components/toast";
+import { Avatar, Button, Card, EmptyState, inputClass, LANG_LABEL, Loading, OUTCOME_LABEL, PageHeader, REASON_LABEL, StageBadge, timeAgo } from "@/components/ui";
 import type { ConversationList } from "@/lib/api-types";
+
 const QUEUE: Record<string, { title: string; hint: string }> = {
   "": { title: "All conversations", hint: "Every failed delivery the agent has contacted." },
   needs_human: { title: "Needs human", hint: "The agent handed these over: no reply, unclear, or the customer asked for a person." },
@@ -26,6 +28,20 @@ export default function ConversationsPage() {
   const page = paging.tab === tab ? paging.page : 1;
   const setPage = (n: number) => setPaging({ tab, page: n });
   const [contacting, setContacting] = useState<string | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+
+  // "/" jumps to search, like most inbox tools.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName));
+      if (e.key === "/" && !typing) {
+        e.preventDefault();
+        search.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const params = new URLSearchParams({ page: String(page) });
   if (tab === "backlog") params.set("view", "backlog");
@@ -44,7 +60,9 @@ export default function ConversationsPage() {
     setContacting(ndrId);
     const r = await postJson<{ id: string }>("/api/ops/contact", { ndrId });
     setContacting(null);
-    if (r.ok) router.push(`/ops/c/${r.data.id}`);
+    if (!r.ok) return toast(r.data.error ?? "Could not start the chat", "error");
+    toast("Chat started");
+    router.push(`/ops/c/${r.data.id}`);
   }
 
   return (
@@ -52,12 +70,19 @@ export default function ConversationsPage() {
       <PageHeader title={queue.title} subtitle={`${queue.hint} Refreshes every 5 seconds.`} />
 
       <div className="flex flex-wrap gap-2">
-        <input
-          placeholder="Search AWB or name"
-          value={q}
-          onChange={(e) => change(() => setQ(e.target.value))}
-          className={`w-56 ${inputClass}`}
-        />
+        <div className="relative">
+          <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zm9 2-4.3-4.3" /></svg>
+          <input
+            ref={search}
+            type="search"
+            placeholder="Search AWB or name"
+            aria-label="Search AWB or name"
+            value={q}
+            onChange={(e) => change(() => setQ(e.target.value))}
+            className={`w-64 pl-9 pr-8 ${inputClass}`}
+          />
+          {!q && <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-slate-200 px-1.5 text-[10px] text-slate-400">/</kbd>}
+        </div>
         <select value={reason} onChange={(e) => change(() => setReason(e.target.value))} className={inputClass}>
           <option value="">All reasons</option>
           {Object.entries(REASON_LABEL).map(([k, v]) => (
@@ -78,7 +103,13 @@ export default function ConversationsPage() {
         {!data ? (
           <div className="p-6"><Loading /></div>
         ) : data.rows.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">{tab === "backlog" ? "Every NDR has been contacted." : "No conversations here yet. New NDRs are picked up from the TMS automatically, or start one from Not contacted."}</p>
+          q || reason || lang ? (
+            <EmptyState title="No matches">Try a different search or clear the filters.</EmptyState>
+          ) : tab === "backlog" ? (
+            <EmptyState title="All caught up">Every NDR from the TMS has a conversation.</EmptyState>
+          ) : (
+            <EmptyState title="Nothing here yet">New NDRs are picked up from the TMS automatically, or start one from Not contacted.</EmptyState>
+          )
         ) : data.view === "backlog" ? (
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -95,8 +126,13 @@ export default function ConversationsPage() {
               {data.rows.map((r) => (
                 <tr key={r.ndrId} className="hover:bg-slate-50">
                   <td className="px-4 py-3">
-                    <div className="font-medium">{r.name}</div>
-                    <div className="text-xs text-slate-500">{r.awb} · {r.brand}{r.cod ? ` · ₹${r.cod} COD` : ""}</div>
+                    <div className="flex items-center gap-3">
+                      <Avatar name={r.name} />
+                      <div>
+                        <div className="font-medium">{r.name}</div>
+                        <div className="text-xs text-slate-500">{r.awb} · {r.brand}{r.cod ? ` · ₹${r.cod} COD` : ""}</div>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3">{REASON_LABEL[r.reason] ?? r.reason}</td>
                   <td className="max-w-xs truncate px-4 py-3 text-slate-600">{r.remark}</td>
@@ -127,10 +163,15 @@ export default function ConversationsPage() {
               {data.rows.map((r) => (
                 <tr key={r.id} className="cursor-pointer hover:bg-slate-50" onClick={() => router.push(`/ops/c/${r.id}`)}>
                   <td className="px-4 py-3">
-                    <Link href={`/ops/c/${r.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
-                      {r.name}
-                    </Link>
-                    <div className="text-xs text-slate-500">{r.awb} · {r.brand}{r.channel === "eval" ? " · grader" : ""}</div>
+                    <div className="flex items-center gap-3">
+                      <Avatar name={r.name} />
+                      <div>
+                        <Link href={`/ops/c/${r.id}`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
+                          {r.name}
+                        </Link>
+                        <div className="text-xs text-slate-500">{r.awb} · {r.brand}{r.channel === "eval" ? " · grader" : ""}</div>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3">{REASON_LABEL[r.reason] ?? r.reason}</td>
                   <td className="px-4 py-3">

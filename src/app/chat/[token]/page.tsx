@@ -96,8 +96,8 @@ export default function CustomerChat() {
 
   return (
     <main className="flex min-h-screen justify-center bg-slate-200">
-      <div className="flex h-dvh w-full max-w-md flex-col bg-white shadow-xl">
-        <header className="flex items-center gap-3 bg-[#008069] px-4 py-3 text-white">
+      <div className="flex h-dvh w-full max-w-md flex-col bg-surface shadow-xl">
+        <header className="flex items-center gap-3 bg-chat-header px-4 py-3 text-white">
           <div className="grid h-10 w-10 place-items-center rounded-full bg-white/20 font-semibold">{data?.brand?.[0] ?? "D"}</div>
           <div className="min-w-0 flex-1">
             <div className="truncate font-medium">{data ? `${data.brand} delivery` : "Loading…"}</div>
@@ -108,7 +108,7 @@ export default function CustomerChat() {
               if (voice) window.speechSynthesis.cancel();
               setVoice(!voice);
             }}
-            className={cx("rounded-full px-3 py-1 text-xs", voice ? "bg-white text-[#008069]" : "bg-white/15")}
+            className={cx("rounded-full px-3 py-1 text-xs", voice ? "bg-surface text-chat-accent" : "bg-white/15")}
             title="Read replies aloud and talk with the mic"
           >
             {voice ? "🔊 Voice on" : "🔈 Voice"}
@@ -116,7 +116,7 @@ export default function CustomerChat() {
         </header>
 
         <div className="chat-bg flex-1 space-y-1.5 overflow-y-auto px-3 py-4">
-          <div className="mx-auto mb-3 w-fit rounded-md bg-[#fff5c4] px-3 py-1.5 text-center text-[11px] text-slate-600">
+          <div className="mx-auto mb-3 w-fit rounded-md bg-chat-note px-3 py-1.5 text-center text-[11px] text-slate-600">
             Messages about your order. Reply STOP anytime to stop messages.
             {data?.telegram && (
               <>
@@ -127,7 +127,7 @@ export default function CustomerChat() {
           </div>
           {data?.messages.map((m) => (
             <div key={m.id} className={cx("flex", m.direction === "in" ? "justify-end" : "justify-start")}>
-              <div className={cx("max-w-[82%] whitespace-pre-wrap break-words rounded-lg px-2.5 py-1.5 text-[15px] leading-snug shadow-sm", m.direction === "in" ? "rounded-tr-none bg-[#d9fdd3]" : "rounded-tl-none bg-white")}>
+              <div className={cx("max-w-[82%] whitespace-pre-wrap break-words rounded-lg px-2.5 py-1.5 text-[15px] leading-snug shadow-sm", m.direction === "in" ? "rounded-tr-none bg-chat-out" : "rounded-tl-none bg-chat-in")}>
                 {m.body.split(/(https?:\/\/\S+)/g).map((part, i) =>
                   /^https?:\/\//.test(part) ? <a key={i} href={part} target="_blank" className="text-sky-700 underline">{part}</a> : part,
                 )}
@@ -137,27 +137,27 @@ export default function CustomerChat() {
           ))}
           {pending && (
             <div className="flex justify-end">
-              <div className="max-w-[82%] rounded-lg rounded-tr-none bg-[#d9fdd3] px-2.5 py-1.5 text-[15px] opacity-70 shadow-sm">{pending}</div>
+              <div className="max-w-[82%] rounded-lg rounded-tr-none bg-chat-out px-2.5 py-1.5 text-[15px] opacity-70 shadow-sm">{pending}</div>
             </div>
           )}
           {sending && (
             <div className="flex justify-start">
-              <div className="rounded-lg rounded-tl-none bg-white px-3 py-2 text-sm text-slate-400 shadow-sm">● ● ●</div>
+              <div className="rounded-lg rounded-tl-none bg-chat-in px-3 py-2 text-sm text-slate-400 shadow-sm">● ● ●</div>
             </div>
           )}
           <div ref={bottom} />
         </div>
 
         {quick.length > 0 && (
-          <div className="flex flex-wrap gap-2 border-t border-slate-100 bg-[#f0f2f5] px-3 pt-2">
+          <div className="flex flex-wrap gap-2 border-t border-slate-100 bg-chat-bar px-3 pt-2">
             {quick.map((s) => (
-              <button key={s} onClick={() => send(s)} disabled={sending} className="rounded-full border border-[#008069]/30 bg-white px-3 py-1 text-sm text-[#008069] hover:bg-[#e7f5f1]">
+              <button key={s} onClick={() => send(s)} disabled={sending} className="rounded-full border border-chat-accent/30 bg-chat-in px-3 py-1 text-sm text-chat-accent hover:bg-chat-hover">
                 {s}
               </button>
             ))}
           </div>
         )}
-        <div className="flex items-center justify-center gap-1 bg-[#f0f2f5] pt-1.5 text-[10px] text-slate-400">
+        <div className="flex items-center justify-center gap-1 bg-chat-bar pt-1.5 text-[10px] text-slate-400">
           <LogoMark size={11} /> Powered by nudgeit
         </div>
         <form
@@ -165,18 +165,18 @@ export default function CustomerChat() {
             e.preventDefault();
             void send(text);
           }}
-          className="flex items-center gap-2 bg-[#f0f2f5] px-3 py-2.5"
+          className="flex items-center gap-2 bg-chat-bar px-3 py-2.5"
         >
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={listening ? "Listening…" : q.placeholder}
-            className="flex-1 rounded-full bg-white px-4 py-2.5 text-[15px] outline-none"
+            className="flex-1 rounded-full bg-chat-input px-4 py-2.5 text-[15px] outline-none"
           />
           {text.trim() ? (
-            <button className="grid h-11 w-11 place-items-center rounded-full bg-[#008069] text-white" aria-label="Send" disabled={sending}>➤</button>
+            <button className="grid h-11 w-11 place-items-center rounded-full bg-chat-accent text-white" aria-label="Send" disabled={sending}>➤</button>
           ) : (
-            <button type="button" onClick={toggleMic} className={cx("grid h-11 w-11 place-items-center rounded-full text-white", listening ? "animate-pulse bg-rose-500" : "bg-[#008069]")} aria-label="Speak">
+            <button type="button" onClick={toggleMic} className={cx("grid h-11 w-11 place-items-center rounded-full text-white", listening ? "animate-pulse bg-rose-500" : "bg-chat-accent")} aria-label="Speak">
               🎤
             </button>
           )}

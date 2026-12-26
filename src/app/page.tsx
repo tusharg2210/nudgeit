@@ -1,3 +1,4 @@
+import { ThemeButton } from "@/components/theme";
 import { ButtonLink, Card, Logo, LogoMark } from "@/components/ui";
 import { DEMO_LOGIN } from "@/lib/demo";
 
@@ -10,10 +11,13 @@ const STEPS = [
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-surface">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
         <Logo className="text-xl" size={34} />
-        <ButtonLink href="/ops" variant="secondary">Ops console</ButtonLink>
+        <div className="flex items-center gap-2">
+          <ThemeButton />
+          <ButtonLink href="/ops" variant="secondary">Ops console</ButtonLink>
+        </div>
       </header>
       <section className="mx-auto grid max-w-5xl items-center gap-10 px-6 pb-12 pt-10 lg:grid-cols-[1fr_380px]">
         <div>
@@ -29,7 +33,7 @@ export default function Home() {
         </div>
         <div className="hidden lg:block">
           <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-xl shadow-slate-200/60">
-            <div className="flex items-center gap-2.5 bg-[#008069] px-4 py-3 text-white">
+            <div className="flex items-center gap-2.5 bg-chat-header px-4 py-3 text-white">
               <LogoMark size={30} />
               <div>
                 <div className="text-sm font-medium">Wakefit delivery</div>
@@ -37,10 +41,10 @@ export default function Home() {
               </div>
             </div>
             <div className="chat-bg space-y-2 p-4 text-[13.5px] leading-snug">
-              <div className="max-w-[85%] rounded-lg rounded-tl-none bg-white px-3 py-2 shadow-sm">Namaste Rahul ji 🙏 Courier aaya tha par aapse contact nahi ho paya. Hum dobara kab aayein?</div>
-              <div className="ml-auto w-fit rounded-lg rounded-tr-none bg-[#d9fdd3] px-3 py-2 shadow-sm">kal shaam ko bhej do</div>
-              <div className="max-w-[85%] rounded-lg rounded-tl-none bg-white px-3 py-2 shadow-sm">Confirm kar dijiye: Saturday, 26 Dec, shaam (4–8 baje). Sahi hai?</div>
-              <div className="ml-auto w-fit rounded-lg rounded-tr-none bg-[#d9fdd3] px-3 py-2 shadow-sm">haan</div>
+              <div className="max-w-[85%] rounded-lg rounded-tl-none bg-chat-in px-3 py-2 shadow-sm">Namaste Rahul ji 🙏 Courier aaya tha par aapse contact nahi ho paya. Hum dobara kab aayein?</div>
+              <div className="ml-auto w-fit rounded-lg rounded-tr-none bg-chat-out px-3 py-2 shadow-sm">kal shaam ko bhej do</div>
+              <div className="max-w-[85%] rounded-lg rounded-tl-none bg-chat-in px-3 py-2 shadow-sm">Confirm kar dijiye: Saturday, 26 Dec, shaam (4–8 baje). Sahi hai?</div>
+              <div className="ml-auto w-fit rounded-lg rounded-tr-none bg-chat-out px-3 py-2 shadow-sm">haan</div>
               <div className="mx-auto w-fit rounded-full bg-brand-700 px-3 py-1 text-xs font-medium text-white">✓ Re-attempt booked in TMS</div>
             </div>
           </div>
@@ -49,7 +53,7 @@ export default function Home() {
       <section className="mx-auto grid max-w-5xl gap-4 px-6 pb-16 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((s, i) => (
           <Card key={s.t} className="p-5">
-            <div className="grid h-7 w-7 place-items-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700">{i + 1}</div>
+            <div className="grid h-7 w-7 place-items-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700 dark:text-brand-300">{i + 1}</div>
             <h2 className="mt-3 font-medium">{s.t}</h2>
             <p className="mt-1 text-sm text-slate-600">{s.d}</p>
           </Card>

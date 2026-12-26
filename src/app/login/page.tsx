@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { postJson } from "@/components/hooks";
+import { ThemeButton } from "@/components/theme";
 import { Button, Card, inputClass, Logo } from "@/components/ui";
 import { DEMO_LOGIN } from "@/lib/demo";
 
@@ -58,7 +59,8 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-50 p-4">
+    <main className="relative grid min-h-screen place-items-center bg-slate-50 p-4">
+      <ThemeButton className="absolute right-4 top-4" />
       <Suspense>
         <LoginForm />
       </Suspense>

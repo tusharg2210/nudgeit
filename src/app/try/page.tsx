@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { postJson } from "@/components/hooks";
+import { ThemeButton } from "@/components/theme";
 import { Button, Card, cx, inputClass, LANG_LABEL, Logo, REASON_LABEL } from "@/components/ui";
 import { LANGS, REASON_CODES, type Lang, type ReasonCode } from "@/lib/agent/types";
 
@@ -17,7 +18,7 @@ const HINTS: Record<ReasonCode, string> = {
 /** A selectable option button (reason / language). */
 function Choice({ selected, onClick, className, children }: { selected: boolean; onClick: () => void; className?: string; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} className={cx("rounded-lg border px-3 py-2", selected ? "border-brand-600 bg-brand-50 text-brand-800" : "border-slate-200 hover:bg-slate-50", className)}>
+    <button onClick={onClick} className={cx("rounded-lg border px-3 py-2", selected ? "border-brand-600 bg-brand-50 text-brand-800 dark:text-brand-300" : "border-slate-200 hover:bg-slate-50", className)}>
       {children}
     </button>
   );
@@ -41,7 +42,8 @@ export default function TryPage() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-50 p-4">
+    <main className="relative grid min-h-screen place-items-center bg-slate-50 p-4">
+      <ThemeButton className="absolute right-4 top-4" />
       <Card className="w-full max-w-lg p-6">
         <Logo />
         <h1 className="mt-5 text-xl font-semibold">Be the customer</h1>

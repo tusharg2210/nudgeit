@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { postJson, usePoll } from "@/components/hooks";
-import { Button, Card, clockTime, cx, dateTime, inputClass, LANG_LABEL, Loading, OUTCOME_LABEL, REASON_LABEL, StageBadge, WriteStatus } from "@/components/ui";
+import { toast } from "@/components/toast";
+import { Avatar, Button, Card, clockTime, cx, dateTime, inputClass, LANG_LABEL, Loading, OUTCOME_LABEL, REASON_LABEL, StageBadge, WriteStatus } from "@/components/ui";
 import { SLOTS } from "@/lib/agent/types";
+import { DRAFT_EVENT } from "../../copilot";
 import type { ConversationDetail } from "@/lib/api-types";
 
 type Ev = ConversationDetail["timeline"][number];
@@ -52,11 +54,23 @@ export default function ConversationPage() {
   const { data, error, reload } = usePoll<ConversationDetail>(`/api/ops/conversations/${id}`, 3000);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [date, setDate] = useState("");
   const [slot, setSlot] = useState("evening");
   const bottom = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const count = data?.messages.length ?? 0;
+  const takenOver = data?.conv.takeover ?? false;
+
+  // "Use this reply" in the copilot puts its draft in the reply box.
+  useEffect(() => {
+    const onDraft = (e: Event) => {
+      setText((e as CustomEvent<string>).detail);
+      if (takenOver) input.current?.focus();
+      else toast("Draft ready. Take over to send it.", "info");
+    };
+    window.addEventListener(DRAFT_EVENT, onDraft);
+    return () => window.removeEventListener(DRAFT_EVENT, onDraft);
+  }, [takenOver]);
 
   useEffect(() => {
     // scrollIntoView returns a Promise in newer Chrome: never return it from an effect
@@ -69,10 +83,9 @@ export default function ConversationPage() {
 
   async function act(fn: () => Promise<{ ok: boolean; data: { error?: string } }>, okText: string) {
     setBusy(true);
-    setNotice(null);
     const r = await fn();
     setBusy(false);
-    setNotice(r.ok ? { ok: true, text: okText } : { ok: false, text: r.data.error ?? "Failed" });
+    toast(r.ok ? okText : r.data.error ?? "Failed", r.ok ? "ok" : "error");
     void reload();
     return r.ok;
   }
@@ -87,12 +100,13 @@ export default function ConversationPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/ops" className="text-sm text-slate-500 hover:text-slate-800">← Conversations</Link>
+        {ndr && <Avatar name={ndr.name} />}
         <h1 className="text-xl font-semibold">{ndr?.name}</h1>
         <StageBadge stage={conv.stage} takeover={conv.takeover} />
         {conv.outcomeAction && OUTCOME_LABEL[conv.outcomeAction] && <span className="text-sm text-slate-500">{OUTCOME_LABEL[conv.outcomeAction]}</span>}
         <div className="ml-auto flex gap-2">
           {conv.chatToken && (
-            <a href={`/chat/${conv.chatToken}`} target="_blank" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
+            <a href={`/chat/${conv.chatToken}`} target="_blank" className="rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
               Open customer view ↗
             </a>
           )}
@@ -109,7 +123,6 @@ export default function ConversationPage() {
           The agent handed this to ops{conv.handoffReason ? ` (${conv.handoffReason.replaceAll("_", " ")})` : ""}. Take over to reply to the customer.
         </div>
       )}
-      {notice && <div className={cx("rounded-lg px-4 py-2 text-sm", notice.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800")}>{notice.text}</div>}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <Card className="flex h-[70vh] flex-col overflow-hidden">
@@ -119,7 +132,7 @@ export default function ConversationPage() {
                 <div
                   className={cx(
                     "max-w-[75%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm shadow-sm",
-                    m.direction === "in" ? "bg-white" : m.sender === "ops" ? "bg-violet-100" : "bg-[#d9fdd3]",
+                    m.direction === "in" ? "bg-surface" : m.sender === "ops" ? "bg-violet-100" : "bg-chat-out",
                   )}
                 >
                   {m.sender === "ops" && <div className="mb-0.5 text-xs font-medium text-violet-700">Ops</div>}
@@ -131,9 +144,10 @@ export default function ConversationPage() {
             <div ref={bottom} />
           </div>
           {conv.takeover ? (
-            <div className="border-t border-slate-200 bg-white p-3">
+            <div className="border-t border-slate-200 bg-surface p-3">
               <div className="flex gap-2">
                 <input
+                  ref={input}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && void send()}
@@ -145,7 +159,7 @@ export default function ConversationPage() {
               <p className="mt-1.5 text-xs text-slate-500">Brand rule: no refund, discount or free-delivery promises. Such messages are blocked.</p>
             </div>
           ) : (
-            <div className="border-t border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">The agent is handling this chat. Take over to type.</div>
+            <div className="border-t border-slate-200 bg-surface px-4 py-3 text-sm text-slate-500">The agent is handling this chat. Take over to type.</div>
           )}
         </Card>
 

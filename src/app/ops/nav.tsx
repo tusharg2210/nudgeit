@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { usePoll } from "@/components/hooks";
+import { ThemeSwitch } from "@/components/theme";
 import { cx, Logo } from "@/components/ui";
 import type { Counts } from "@/lib/api-types";
+import { OPEN_EVENT } from "./copilot";
 
 const I = {
   inbox: "M3 13h4l2 3h6l2-3h4M5 5h14l2 8v6H3v-6z",
@@ -19,6 +21,7 @@ const I = {
   external: "M14 4h6v6m0-6L10 14M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5",
   logout: "M15 17l5-5-5-5m5 5H9m4 9H5a1 1 0 01-1-1V4a1 1 0 011-1h8",
   menu: "M4 6h16M4 12h16M4 18h16",
+  spark: "M12 3l1.8 4.9L19 9.7l-4.6 2.6L13 18l-1-5.4L7 10.6l5-1.6zM5 3v4M3 5h4M19 15v4M17 17h4",
 };
 
 function Icon({ d }: { d: string }) {
@@ -43,12 +46,12 @@ function Item({ href, icon, label, active, badge, alert, onClick }: { href: stri
     <Link
       href={href}
       onClick={onClick}
-      className={cx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition", active ? "bg-brand-50 font-medium text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")}
+      className={cx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition", active ? "bg-brand-50 font-medium text-brand-700 dark:text-brand-300" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")}
     >
       <Icon d={icon} />
       <span className="flex-1 truncate">{label}</span>
       {badge !== undefined && (
-        <span className={cx("rounded-full px-2 py-0.5 text-xs tabular-nums", alert && badge > 0 ? "bg-rose-100 font-medium text-rose-700" : active ? "bg-white text-brand-700" : "bg-slate-100 text-slate-500")}>
+        <span className={cx("rounded-full px-2 py-0.5 text-xs tabular-nums", alert && badge > 0 ? "bg-rose-100 font-medium text-rose-700" : active ? "bg-surface text-brand-700 dark:text-brand-300" : "bg-slate-100 text-slate-500")}>
           {badge}
         </span>
       )}
@@ -83,7 +86,7 @@ export function OpsNav() {
   return (
     <>
       {/* Mobile top bar */}
-      <div className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 lg:hidden">
+      <div className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-surface px-4 lg:hidden">
         <Link href="/ops">
           <Logo />
         </Link>
@@ -92,11 +95,11 @@ export function OpsNav() {
         </button>
       </div>
 
-      {open && <div className="fixed inset-0 z-30 bg-slate-900/30 lg:hidden" onClick={close} />}
+      {open && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={close} />}
 
       <aside
         className={cx(
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-200 bg-surface transition-transform lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
@@ -123,6 +126,17 @@ export function OpsNav() {
           </Section>
           <Section title="Insights">
             <Item href="/ops/metrics" icon={I.chart} label="Metrics" active={path.startsWith("/ops/metrics")} onClick={close} />
+            <button
+              onClick={() => {
+                close();
+                window.dispatchEvent(new Event(OPEN_EVENT));
+              }}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            >
+              <Icon d={I.spark} />
+              <span className="flex-1 text-left">Copilot</span>
+              <kbd className="rounded border border-slate-200 px-1.5 text-[10px] text-slate-400">⌘K</kbd>
+            </button>
           </Section>
           <Section title="Setup">
             <Item href="/ops/settings" icon={I.gear} label="Brand settings" active={path.startsWith("/ops/settings")} onClick={close} />
@@ -130,12 +144,13 @@ export function OpsNav() {
         </nav>
 
         <div className="space-y-1 border-t border-slate-200 p-3">
+          <ThemeSwitch className="mb-2" />
           <a href="/try" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900">
             <Icon d={I.external} />
             Try customer chat
           </a>
           <div className="flex items-center gap-3 rounded-lg px-3 py-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">OP</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 dark:bg-brand-50 text-xs font-semibold text-brand-700 dark:text-brand-300">OP</span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-slate-800">Ops desk</p>
               <p className="truncate text-xs text-slate-500">Dellivery</p>

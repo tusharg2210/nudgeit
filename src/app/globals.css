@@ -1,22 +1,154 @@
 @import "tailwindcss";
 
+/* Dark mode is a class on <html>, set before first paint by the script in layout.tsx. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --font-sans: var(--font-inter), var(--font-devanagari), var(--font-tamil), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Not inline: utilities read these variables, so the dark theme below can swap them. */
+@theme {
   --color-brand-50: #f0fdfa;
   --color-brand-100: #ccfbf1;
+  --color-brand-300: #5eead4;
   --color-brand-500: #14b8a6;
   --color-brand-600: #0d9488;
   --color-brand-700: #0f766e;
   --color-brand-800: #115e59;
+
+  /* Customer chat (WhatsApp-like) */
+  --color-chat-header: #008069;
+  --color-chat-accent: #008069;
+  --color-chat-out: #d9fdd3;
+  --color-chat-in: #ffffff;
+  --color-chat-input: #ffffff;
+  --color-chat-bar: #f0f2f5;
+  --color-chat-note: #fff5c4;
+  --color-chat-hover: #e7f5f1;
+
+  /* Surfaces */
+  --color-surface: #ffffff;
+
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  --animate-in: fade-in 160ms ease-out;
+  --animate-slide-in: slide-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  /* Chart categorical slots 1-5 (validated light and dark steps of one palette) */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chat-dots: rgba(0, 0, 0, 0.035);
+  --chat-bg: #efeae2;
+}
+
+/*
+ * Dark theme: the neutral (slate) scale is mirrored, so `bg-surface` cards, `text-slate-900` text and
+ * `border-slate-200` lines all flip together without a `dark:` class on every element.
+ * Tinted status colours (50-200 backgrounds, 600-800 text) are re-stepped for a dark surface.
+ * White, and the brand fills that carry white text, stay the same in both themes.
+ */
+.dark {
+  color-scheme: dark;
+
+  --color-surface: #121a2a;
+  --color-slate-50: #0b1120;
+  --color-slate-100: #1b2537;
+  --color-slate-200: #263247;
+  --color-slate-300: #354258;
+  --color-slate-400: #6b7a90;
+  --color-slate-500: #8b98ad;
+  --color-slate-600: #a7b2c3;
+  --color-slate-700: #c4cdd9;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;
+
+  --color-brand-50: #0f2e2c;
+
+  --color-emerald-50: #0b2e22;
+  --color-emerald-200: #14532d;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-rose-50: #3b1220;
+  --color-rose-100: #4c1527;
+  --color-rose-200: #6b1d33;
+  --color-rose-600: #fb7185;
+  --color-rose-700: #fda4af;
+  --color-rose-800: #fecdd3;
+  --color-amber-50: #33240a;
+  --color-amber-200: #5c4310;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-sky-50: #0c2a3d;
+  --color-sky-200: #0c4a6e;
+  --color-sky-700: #7dd3fc;
+  --color-violet-50: #251a45;
+  --color-violet-100: #2e2158;
+  --color-violet-200: #4c3a8a;
+  --color-violet-500: #a78bfa;
+  --color-violet-700: #c4b5fd;
+
+  --color-chat-header: #202c33;
+  --color-chat-accent: #00a884;
+  --color-chat-out: #005c4b;
+  --color-chat-in: #202c33;
+  --color-chat-input: #2a3942;
+  --color-chat-bar: #111b21;
+  --color-chat-note: #2a2411;
+  --color-chat-hover: #0f2a26;
+
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chat-dots: rgba(255, 255, 255, 0.04);
+  --chat-bg: #0b141a;
 }
 
 body {
   font-family: var(--font-sans);
 }
 
+/* Checkboxes, radios and range inputs in the brand colour. */
+:root { accent-color: var(--color-brand-600); }
+
+/* Theme switch: fade colours instead of flashing (only while switching, so it never slows the page). */
+.theme-switching *, .theme-switching *::before, .theme-switching *::after {
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease !important;
+}
+
+/* Visible keyboard focus everywhere, invisible for mouse clicks. */
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
 /* WhatsApp-style chat background */
 .chat-bg {
-  background-color: #efeae2;
-  background-image: radial-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+  background-color: var(--chat-bg);
+  background-image: radial-gradient(var(--chat-dots) 1px, transparent 1px);
   background-size: 14px 14px;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes slide-in {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
