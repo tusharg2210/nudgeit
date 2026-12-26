@@ -134,8 +134,9 @@ const STATUS_BUCKET = sql<string>`case
   when ${C.stage} in ('awaiting_details','awaiting_confirmation') then 'active'
   else 'closed' end`;
 
+/** `days` = 0 means all time. */
 export async function metrics(days = 7) {
-  const since = new Date(Date.now() - days * 86_400_000);
+  const since = days > 0 ? new Date(Date.now() - days * 86_400_000) : new Date(0);
   const base = await db()
     .select({
       contacted: sql<number>`count(*)`.mapWith(Number),
@@ -149,6 +150,8 @@ export async function metrics(days = 7) {
       // Time to resolve: chat start → outcome written to the TMS (or chat closed), over every resolved conversation.
       medianResolveMs: sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from (${C.resolvedAt} - ${C.startedAt})) * 1000) filter (where ${C.resolvedAt} is not null and ${C.stage} in ('resolved','closed','opted_out'))`.mapWith((v) => (v == null ? null : Number(v))),
       medianFirstReplyMs: sql<number | null>`percentile_cont(0.5) within group (order by extract(epoch from (${C.firstReplyAt} - ${C.startedAt})) * 1000) filter (where ${C.firstReplyAt} is not null)`.mapWith((v) => (v == null ? null : Number(v))),
+      firstAt: sql<string | null>`min(${C.startedAt})`.mapWith((v) => (v == null ? null : new Date(v).toISOString())),
+      lastAt: sql<string | null>`max(${C.startedAt})`.mapWith((v) => (v == null ? null : new Date(v).toISOString())),
     })
     .from(C)
     .where(gte(C.startedAt, since));

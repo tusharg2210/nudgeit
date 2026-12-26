@@ -6,7 +6,7 @@ import { Card, cx, duration, LANG_LABEL, REASON_LABEL } from "@/components/ui";
 
 type Metrics = {
   days: number; contacted: number; replied: number; resolved: number; rescued: number; rto: number; optedOut: number; needsHuman: number; active: number;
-  medianResolveMs: number | null; medianFirstReplyMs: number | null; rescueRate: number; replyRate: number;
+  medianResolveMs: number | null; medianFirstReplyMs: number | null; firstAt: string | null; lastAt: string | null; rescueRate: number; replyRate: number;
   byReason: { reason: string; contacted: number; rescued: number; rto: number; human: number }[];
   byStatus: Record<string, number>;
   byReasonStatus: Record<string, Record<string, number>>;
@@ -34,6 +34,17 @@ function split(s: Record<string, number> | undefined): Part[] {
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const inr = (x: number | null) => (x == null ? "–" : x < 1 ? `₹${x.toFixed(2)}` : `₹${Math.round(x).toLocaleString("en-IN")}`);
+const RANGES = [
+  { days: 1, label: "Last 24 hours" },
+  { days: 7, label: "Last 7 days" },
+  { days: 30, label: "Last 30 days" },
+  { days: 0, label: "All time" },
+];
+const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+function rangeNote(m: { contacted: number; firstAt: string | null; lastAt: string | null }) {
+  if (!m.contacted || !m.firstAt || !m.lastAt) return "No conversations in this period.";
+  return `${m.contacted} conversation${m.contacted === 1 ? "" : "s"}, started ${when(m.firstAt)} – ${when(m.lastAt)}.`;
+}
 const inr2 = (x: number | null) => (x == null ? "–" : `₹${x.toFixed(2)}`);
 
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "warn" }) {
@@ -160,25 +171,35 @@ function SavingsHero({ m }: { m: Metrics }) {
 export default function MetricsPage() {
   const [days, setDays] = useState(7);
   const { data: m } = usePoll<Metrics>(`/api/ops/metrics?days=${days}`, 15000);
+  const stale = !!m && m.days !== days;
 
   return (
     <div className="space-y-5">
-      <div className="flex items-end justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Metrics</h1>
           <p className="text-sm text-slate-500">How many failed deliveries the agent rescued, what it cost, and what it saved.</p>
         </div>
-        <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-          <option value={1}>Last 24 hours</option>
-          <option value={7}>Last 7 days</option>
-          <option value={30}>Last 30 days</option>
-        </select>
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
+            {RANGES.map((r) => (
+              <button
+                key={r.days}
+                onClick={() => setDays(r.days)}
+                className={cx("rounded-md px-3 py-1.5 transition", days === r.days ? "bg-brand-600 font-medium text-white" : "text-slate-600 hover:bg-slate-100")}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-slate-500">{!m ? " " : stale ? "Updating…" : rangeNote(m)}</p>
+        </div>
       </div>
 
       {!m ? (
         <p className="text-sm text-slate-500">Loading…</p>
       ) : (
-        <>
+        <div className={cx("space-y-5 transition-opacity", stale && "opacity-50")}>
           <SavingsHero m={m} />
 
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
@@ -280,7 +301,7 @@ export default function MetricsPage() {
               </div>
             </Card>
           </div>
-        </>
+        </div>
       )}
     </div>
   );
