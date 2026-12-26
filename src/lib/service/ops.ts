@@ -121,6 +121,18 @@ const PRICE_IN = Number(process.env.LLM_PRICE_IN_PER_M ?? 0.1);
 const PRICE_OUT = Number(process.env.LLM_PRICE_OUT_PER_M ?? 0.4);
 // Per-conversation messaging cost (WhatsApp utility conversation, India). Configurable.
 const MSG_COST_INR = Number(process.env.MESSAGE_COST_INR ?? 0.12);
+/** What one return-to-origin costs the brand (discovery: ₹150–200), and the brief's cost ceiling per rescue. */
+const RTO_COST_INR = Number(process.env.RTO_COST_INR ?? 175);
+const BUDGET_PER_RESCUE_INR = 10;
+
+/** One bucket per conversation, so the status split always adds up to "contacted". */
+const STATUS_BUCKET = sql<string>`case
+  when ${C.outcomeAction} in ('reattempt','address_update','prepaid') then 'rescued'
+  when ${C.outcomeAction} = 'rto' then 'returned'
+  when ${C.stage} = 'opted_out' then 'opted_out'
+  when ${C.stage} = 'needs_human' then 'needs_human'
+  when ${C.stage} in ('awaiting_details','awaiting_confirmation') then 'active'
+  else 'closed' end`;
 
 export async function metrics(days = 7) {
   const since = new Date(Date.now() - days * 86_400_000);
@@ -154,6 +166,18 @@ export async function metrics(days = 7) {
     .where(gte(C.startedAt, since))
     .groupBy(C.reasonCode)
     .orderBy(desc(sql`count(*)`));
+
+  const statusRows = await db()
+    .select({ reason: C.reasonCode, bucket: STATUS_BUCKET, n: sql<number>`count(*)`.mapWith(Number) })
+    .from(C)
+    .where(gte(C.startedAt, since))
+    .groupBy(C.reasonCode, STATUS_BUCKET);
+  const byStatus: Record<string, number> = {};
+  const byReasonStatus: Record<string, Record<string, number>> = {};
+  for (const r of statusRows) {
+    byStatus[r.bucket] = (byStatus[r.bucket] ?? 0) + r.n;
+    (byReasonStatus[r.reason] ??= {})[r.bucket] = r.n;
+  }
 
   const byOutcome = await db()
     .select({ outcome: C.outcomeAction, n: sql<number>`count(*)`.mapWith(Number) })
@@ -204,6 +228,8 @@ export async function metrics(days = 7) {
     rescueRate: m.contacted ? m.rescued / m.contacted : 0,
     replyRate: m.contacted ? m.replied / m.contacted : 0,
     byReason,
+    byStatus,
+    byReasonStatus,
     byOutcome,
     byLang,
     cost: {
@@ -215,6 +241,13 @@ export async function metrics(days = 7) {
       totalInr,
       perRescueInr: m.rescued ? totalInr / m.rescued : null,
       assumptions: { usdInr: USD_INR, llmPriceInPerM: PRICE_IN, llmPriceOutPerM: PRICE_OUT, messageCostInr: MSG_COST_INR },
+    },
+    savings: {
+      rtoCostInr: RTO_COST_INR,
+      avoidedInr: m.rescued * RTO_COST_INR,
+      netInr: m.rescued * RTO_COST_INR - totalInr,
+      roi: totalInr > 0 ? (m.rescued * RTO_COST_INR) / totalInr : null,
+      budgetPerRescueInr: BUDGET_PER_RESCUE_INR,
     },
     writes,
     tms,
