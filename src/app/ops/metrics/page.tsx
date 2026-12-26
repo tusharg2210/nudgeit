@@ -232,9 +232,11 @@ export default function MetricsPage() {
               </div>
               <ul className="space-y-3 text-sm">
                 {m.byReason.map((r) => (
-                  <li key={r.reason} className="grid grid-cols-[130px_1fr_140px] items-center gap-3">
+                  <li key={r.reason} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[130px_1fr_140px]">
                     <span>{REASON_LABEL[r.reason] ?? r.reason}</span>
-                    <SegBar parts={split(m.byReasonStatus[r.reason])} total={r.contacted} height="h-4" />
+                    <div className="order-last col-span-2 sm:order-none sm:col-span-1">
+                      <SegBar parts={split(m.byReasonStatus[r.reason])} total={r.contacted} height="h-4" />
+                    </div>
                     <span className="text-right tabular-nums">
                       <b>{r.contacted ? pct(r.rescued / r.contacted) : "–"}</b> <span className="text-slate-400">rescued · {r.rescued}/{r.contacted}</span>
                     </span>
