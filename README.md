@@ -91,4 +91,4 @@ No secrets were shared with the AI or committed to the repo.
 
 ## More docs
 
-[Architecture](ARCHITECTURE.md) · [Discovery](docs/discovery.md) · [Eval report](docs/eval-report.md) · [Walkthrough notes](docs/walkthrough.md)
+[How it works (code walkthrough)](docs/how-it-works.md) · [Architecture](ARCHITECTURE.md) · [Discovery](docs/discovery.md) · [Eval report](docs/eval-report.md) · [Walkthrough notes](docs/walkthrough.md)
