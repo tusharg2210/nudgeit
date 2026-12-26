@@ -2,6 +2,7 @@ import { z } from "zod";
 import { LANGS, REASON_CODES } from "@/lib/agent/types";
 import { jsonError, readJson } from "@/lib/http";
 import { startDemoChat } from "@/lib/service/conversations";
+import { TmsUnavailableError } from "@/lib/tms/client";
 
 const Body = z.object({
   reason: z.enum(REASON_CODES),
@@ -28,6 +29,10 @@ export async function POST(req: Request) {
     const { conv } = await startDemoChat(parsed.data, "web");
     return Response.json({ token: conv.chatToken });
   } catch (e) {
+    if (e instanceof TmsUnavailableError) {
+      console.error("[demo] sandbox unavailable:", e.message);
+      return jsonError("The courier's test system isn't creating new orders right now. Please try again in a few minutes, or open the ops console to see existing chats.", 503);
+    }
     return jsonError(e instanceof Error ? e.message : "TMS error, try again", 502);
   }
 }
