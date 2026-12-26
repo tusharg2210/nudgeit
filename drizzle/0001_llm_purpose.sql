@@ -1,0 +1,1 @@
+ALTER TABLE "llm_calls" ADD COLUMN "purpose" text DEFAULT 'agent' NOT NULL;

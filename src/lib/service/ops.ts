@@ -203,11 +203,17 @@ export async function metrics(days = 7) {
     .where(inPeriod)
     .groupBy(C.lang);
 
-  const [llm] = await db()
-    .select({ calls: count(), tin: sql<number>`coalesce(sum(${L.inputTokens}),0)`.mapWith(Number), tout: sql<number>`coalesce(sum(${L.outputTokens}),0)`.mapWith(Number) })
+  // AI usage by purpose: the agent's calls count toward cost per rescue; the ops copilot is reported on its own.
+  const llmRows = await db()
+    .select({ purpose: L.purpose, calls: count(), tin: sql<number>`coalesce(sum(${L.inputTokens}),0)`.mapWith(Number), tout: sql<number>`coalesce(sum(${L.outputTokens}),0)`.mapWith(Number) })
     .from(L)
-    .where(gte(L.createdAt, since));
-  const llmInr = ((llm.tin * PRICE_IN + llm.tout * PRICE_OUT) / 1e6) * USD_INR;
+    .where(gte(L.createdAt, since))
+    .groupBy(L.purpose);
+  const usage = (purpose: string) => llmRows.find((r) => r.purpose === purpose) ?? { calls: 0, tin: 0, tout: 0 };
+  const priceInr = (u: { tin: number; tout: number }) => ((u.tin * PRICE_IN + u.tout * PRICE_OUT) / 1e6) * USD_INR;
+  const llm = usage("agent");
+  const copilot = usage("copilot");
+  const llmInr = priceInr(llm);
   const messagingInr = m.contacted * MSG_COST_INR;
   const totalInr = llmInr + messagingInr;
 
@@ -247,6 +253,8 @@ export async function metrics(days = 7) {
       totalInr,
       perRescueInr: rescued ? totalInr / rescued : null,
       messageCostInr: MSG_COST_INR,
+      copilotCalls: copilot.calls,
+      copilotInr: priceInr(copilot),
     },
     savings: {
       rtoCostInr: RTO_COST_INR,

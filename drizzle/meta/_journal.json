@@ -8,6 +8,13 @@
       "when": 1798196184602,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798282590082,
+      "tag": "0001_llm_purpose",
+      "breakpoints": true
     }
   ]
 }

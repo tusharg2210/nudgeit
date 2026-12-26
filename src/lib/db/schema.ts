@@ -164,6 +164,8 @@ export const brandSettings = pgTable("brand_settings", {
 export const llmCalls = pgTable("llm_calls", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   conversationId: uuid("conversation_id"),
+  /** "agent" (understanding a customer reply, counted in cost per rescue) or "copilot" (ops questions). */
+  purpose: text("purpose").notNull().default("agent"),
   model: text("model").notNull(),
   inputTokens: integer("input_tokens").notNull().default(0),
   outputTokens: integer("output_tokens").notNull().default(0),

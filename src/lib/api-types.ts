@@ -3,6 +3,7 @@
  * so a page can never drift from its API. Type-only imports: no server code reaches the client bundle.
  */
 import type { chatView } from "./service/conversations";
+export type { CopilotAnswer } from "./service/copilot";
 import type { conversationDetail, counts, listForOps, metrics, settingsOverview } from "./service/ops";
 
 /** A value after JSON.stringify + JSON.parse: Dates arrive as strings. */
