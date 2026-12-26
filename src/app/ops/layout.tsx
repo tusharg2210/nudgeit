@@ -4,10 +4,12 @@ import { OpsNav } from "./nav";
 export default function OpsLayout({ children }: LayoutProps<"/ops">) {
   return (
     <div className="min-h-screen bg-slate-50">
-      <Suspense fallback={<div className="h-14 border-b border-slate-200 bg-white" />}>
+      <Suspense fallback={<aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-slate-200 bg-white lg:block" />}>
         <OpsNav />
       </Suspense>
-      <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
+      <main className="lg:pl-64">
+        <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">{children}</div>
+      </main>
     </div>
   );
 }

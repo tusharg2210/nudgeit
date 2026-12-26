@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { postJson, usePoll } from "@/components/hooks";
-import { Button, Card, cx, LANG_LABEL, OUTCOME_LABEL, REASON_LABEL, StageBadge, timeAgo } from "@/components/ui";
+import { Button, Card, LANG_LABEL, OUTCOME_LABEL, REASON_LABEL, StageBadge, timeAgo } from "@/components/ui";
 
 type ConvRow = {
   id: string; awb: string; brand: string; reason: string; stage: string; lang: string; takeover: boolean;
@@ -12,24 +12,24 @@ type ConvRow = {
 };
 type BacklogRow = { ndrId: string; awb: string; brand: string; reason: string; remark: string; name: string; lang: string | null; cod: number; attemptedAt: string };
 type ListResp = { view: "conversations"; rows: ConvRow[]; hasMore: boolean; page: number } | { view: "backlog"; rows: BacklogRow[]; hasMore: boolean; page: number };
-type Counts = { active: number; needsHuman: number; takeover: number; resolved: number; total: number; backlog: number };
-
-const TABS: { key: string; label: string; count?: (c: Counts) => number }[] = [
-  { key: "", label: "All", count: (c) => c.total },
-  { key: "needs_human", label: "Needs human", count: (c) => c.needsHuman },
-  { key: "active", label: "In progress", count: (c) => c.active },
-  { key: "resolved", label: "Resolved", count: (c) => c.resolved },
-  { key: "closed", label: "Closed / opted out" },
-  { key: "backlog", label: "Not contacted", count: (c) => c.backlog },
-];
+const QUEUE: Record<string, { title: string; hint: string }> = {
+  "": { title: "All conversations", hint: "Every failed delivery the agent has contacted." },
+  needs_human: { title: "Needs human", hint: "The agent handed these over: no reply, unclear, or the customer asked for a person." },
+  active: { title: "In progress", hint: "The agent is talking to these customers right now." },
+  resolved: { title: "Resolved", hint: "Outcome agreed and written back to the TMS." },
+  closed: { title: "Closed / opted out", hint: "Finished without a rescue, or the customer said STOP." },
+  backlog: { title: "Not contacted", hint: "New NDRs from the TMS that have no conversation yet." },
+};
 
 export default function ConversationsPage() {
   const router = useRouter();
-  const [tab, setTab] = useState("");
+  const tab = useSearchParams().get("view") ?? "";
   const [reason, setReason] = useState("");
   const [lang, setLang] = useState("");
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const [paging, setPaging] = useState({ tab, page: 1 });
+  const page = paging.tab === tab ? paging.page : 1;
+  const setPage = (n: number) => setPaging({ tab, page: n });
   const [contacting, setContacting] = useState<string | null>(null);
 
   const params = new URLSearchParams({ page: String(page) });
@@ -39,7 +39,6 @@ export default function ConversationsPage() {
   if (lang) params.set("lang", lang);
   if (q) params.set("q", q);
   const { data, error } = usePoll<ListResp>(`/api/ops/conversations?${params}`, 5000);
-  const { data: counts } = usePoll<Counts>("/api/ops/counts", 5000);
 
   const change = (fn: () => void) => {
     fn();
@@ -55,24 +54,9 @@ export default function ConversationsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Conversations</h1>
-          <p className="text-sm text-slate-500">Failed deliveries the agent is working on. Refreshes every 5 seconds.</p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-1 border-b border-slate-200">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => change(() => setTab(t.key))}
-            className={cx("-mb-px border-b-2 px-3 py-2 text-sm", tab === t.key ? "border-brand-600 font-medium text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800")}
-          >
-            {t.label}
-            {counts && t.count && <span className={cx("ml-1.5 rounded-full px-1.5 py-0.5 text-xs", t.key === "needs_human" && t.count(counts) > 0 ? "bg-rose-100 text-rose-700" : "bg-slate-100 text-slate-600")}>{t.count(counts)}</span>}
-          </button>
-        ))}
+      <div>
+        <h1 className="text-xl font-semibold">{(QUEUE[tab] ?? QUEUE[""]).title}</h1>
+        <p className="text-sm text-slate-500">{(QUEUE[tab] ?? QUEUE[""]).hint} Refreshes every 5 seconds.</p>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -98,7 +82,7 @@ export default function ConversationsPage() {
 
       {error && <p className="text-sm text-rose-600">{error}</p>}
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         {!data ? (
           <p className="p-6 text-sm text-slate-500">Loading…</p>
         ) : data.rows.length === 0 ? (
