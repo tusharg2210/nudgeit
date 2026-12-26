@@ -2,20 +2,8 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { usePoll } from "@/components/hooks";
-import { Card, cx, duration, LANG_LABEL, REASON_LABEL } from "@/components/ui";
-
-type Metrics = {
-  days: number; contacted: number; replied: number; resolved: number; rescued: number; rto: number; optedOut: number; needsHuman: number; active: number;
-  medianResolveMs: number | null; medianFirstReplyMs: number | null; firstAt: string | null; lastAt: string | null; rescueRate: number; replyRate: number;
-  byReason: { reason: string; contacted: number; rescued: number; rto: number; human: number }[];
-  byStatus: Record<string, number>;
-  byReasonStatus: Record<string, Record<string, number>>;
-  byLang: { lang: string; contacted: number; rescued: number }[];
-  cost: { llmCalls: number; inputTokens: number; outputTokens: number; llmInr: number; messagingInr: number; totalInr: number; perRescueInr: number | null; assumptions: { usdInr: number; messageCostInr: number } };
-  savings: { rtoCostInr: number; avoidedInr: number; netInr: number; roi: number | null; budgetPerRescueInr: number };
-  writes: { status: string; n: number }[];
-  tms: { calls: number; errors: number; rateLimited: number; retries: number; replays: number; p50: number | null };
-};
+import { Card, cx, dateTime, duration, LANG_LABEL, Loading, PageHeader, REASON_LABEL, WriteStatus } from "@/components/ui";
+import type { Metrics } from "@/lib/api-types";
 
 /** Where each conversation ended up. Fixed order = fixed colour (validated categorical slots 1–5). */
 const BUCKETS = [
@@ -27,10 +15,7 @@ const BUCKETS = [
 ] as const;
 type Part = { key: string; label: string; color: string; n: number };
 
-function split(s: Record<string, number> | undefined): Part[] {
-  const x = s ?? {};
-  return BUCKETS.map((b) => ({ ...b, n: b.key === "closed" ? (x.closed ?? 0) + (x.opted_out ?? 0) : (x[b.key] ?? 0) }));
-}
+const split = (counts: Record<string, number> = {}): Part[] => BUCKETS.map((b) => ({ ...b, n: counts[b.key] ?? 0 }));
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const inr = (x: number | null) => (x == null ? "–" : x < 1 ? `₹${x.toFixed(2)}` : `₹${Math.round(x).toLocaleString("en-IN")}`);
@@ -40,10 +25,9 @@ const RANGES = [
   { days: 30, label: "Last 30 days" },
   { days: 0, label: "All time" },
 ];
-const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 function rangeNote(m: { contacted: number; firstAt: string | null; lastAt: string | null }) {
   if (!m.contacted || !m.firstAt || !m.lastAt) return "No conversations in this period.";
-  return `${m.contacted} conversation${m.contacted === 1 ? "" : "s"}, started ${when(m.firstAt)} – ${when(m.lastAt)}.`;
+  return `${m.contacted} conversation${m.contacted === 1 ? "" : "s"}, started ${dateTime(m.firstAt)} – ${dateTime(m.lastAt)}.`;
 }
 const inr2 = (x: number | null) => (x == null ? "–" : `₹${x.toFixed(2)}`);
 
@@ -175,11 +159,7 @@ export default function MetricsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Metrics</h1>
-          <p className="text-sm text-slate-500">How many failed deliveries the agent rescued, what it cost, and what it saved.</p>
-        </div>
+      <PageHeader title="Metrics" subtitle="How many failed deliveries the agent rescued, what it cost, and what it saved.">
         <div className="flex flex-col items-end gap-1">
           <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
             {RANGES.map((r) => (
@@ -194,10 +174,10 @@ export default function MetricsPage() {
           </div>
           <p className="text-xs text-slate-500">{!m ? " " : stale ? "Updating…" : rangeNote(m)}</p>
         </div>
-      </div>
+      </PageHeader>
 
       {!m ? (
-        <p className="text-sm text-slate-500">Loading…</p>
+        <Loading />
       ) : (
         <div className={cx("space-y-5 transition-opacity", stale && "opacity-50")}>
           <SavingsHero m={m} />
@@ -256,7 +236,7 @@ export default function MetricsPage() {
                   <li key={r.reason} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[130px_1fr_140px]">
                     <span>{REASON_LABEL[r.reason] ?? r.reason}</span>
                     <div className="order-last col-span-2 sm:order-none sm:col-span-1">
-                      <SegBar parts={split(m.byReasonStatus[r.reason])} total={r.contacted} height="h-4" />
+                      <SegBar parts={split(r.status)} total={r.contacted} height="h-4" />
                     </div>
                     <span className="text-right tabular-nums">
                       <b>{r.contacted ? pct(r.rescued / r.contacted) : "–"}</b> <span className="text-slate-400">rescued · {r.rescued}/{r.contacted}</span>
@@ -273,7 +253,7 @@ export default function MetricsPage() {
                 <dt className="text-slate-500">Gemini calls (only for messages the rules can&apos;t read)</dt><dd>{m.cost.llmCalls}</dd>
                 <dt className="text-slate-500">Tokens in / out</dt><dd>{m.cost.inputTokens.toLocaleString()} / {m.cost.outputTokens.toLocaleString()}</dd>
                 <dt className="text-slate-500">AI cost (at paid rates)</dt><dd>{inr2(m.cost.llmInr)}</dd>
-                <dt className="text-slate-500">Messages (₹{m.cost.assumptions.messageCostInr} per conversation)</dt><dd>{inr2(m.cost.messagingInr)}</dd>
+                <dt className="text-slate-500">Messages (₹{m.cost.messageCostInr} per conversation)</dt><dd>{inr2(m.cost.messagingInr)}</dd>
                 <dt className="font-medium">Total spent</dt><dd className="font-medium">{inr2(m.cost.totalInr)}</dd>
                 <dt className="font-medium">Per rescued shipment</dt><dd className="font-medium">{inr2(m.cost.perRescueInr)}</dd>
                 <dt className="text-slate-500">One return (RTO) costs the brand</dt><dd>{inr(m.savings.rtoCostInr)}</dd>
@@ -293,9 +273,9 @@ export default function MetricsPage() {
               <h3 className="mb-2 mt-4 font-semibold">Write-backs</h3>
               <div className="flex flex-wrap gap-2">
                 {m.writes.map((w) => (
-                  <span key={w.status} className={cx("rounded-lg px-3 py-1.5", w.status === "succeeded" ? "bg-emerald-50 text-emerald-800" : w.status === "failed" ? "bg-rose-50 text-rose-800" : "bg-amber-50 text-amber-800")}>
+                  <WriteStatus key={w.status} status={w.status}>
                     {w.status}: {w.n}
-                  </span>
+                  </WriteStatus>
                 ))}
                 {!m.writes.length && <span className="text-slate-500">None yet.</span>}
               </div>

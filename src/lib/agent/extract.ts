@@ -1,4 +1,4 @@
-import { addDays, format } from "date-fns";
+import { format } from "date-fns";
 import { istDate, weekdayOf } from "./dates";
 import type { AddressDraft, Slot } from "./types";
 
@@ -175,11 +175,6 @@ export function extractDate(t: string, now: Date): string | undefined {
   }
   return undefined;
 }
-
-export const addDaysYmd = (ymd: string, n: number) => {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return format(addDays(new Date(Date.UTC(y, m - 1, d, 12)), n), "yyyy-MM-dd");
-};
 
 // ---------------------------------------------------------------- address
 /** Number runs that look like a pincode attempt (5–7 digits, not part of a phone number). */

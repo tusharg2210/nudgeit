@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { useId, type ComponentProps, type ReactNode } from "react";
+import type { ActionName, Lang, ReasonCode } from "@/lib/agent/types";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
@@ -32,6 +33,26 @@ export function Logo({ className, size = 28 }: { className?: string; size?: numb
         nudge<span className="text-brand-600">it</span>
       </span>
     </span>
+  );
+}
+
+/** Shared look for text inputs. */
+export const inputClass = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600";
+
+export function Loading({ children = "Loading…" }: { children?: ReactNode }) {
+  return <p className="text-sm text-slate-500">{children}</p>;
+}
+
+/** Title + one-line description at the top of an ops page, with optional controls on the right. */
+export function PageHeader({ title, subtitle, children }: { title: string; subtitle: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-xl font-semibold">{title}</h1>
+        <p className="text-sm text-slate-500">{subtitle}</p>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -77,15 +98,30 @@ export function StageBadge({ stage, takeover }: { stage: string; takeover?: bool
   );
 }
 
+/** TMS write-back status pill (succeeded / retrying / pending / failed). */
+export function WriteStatus({ status, children }: { status: string; children?: ReactNode }) {
+  const cls = status === "succeeded" ? "bg-emerald-50 text-emerald-700" : status === "failed" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700";
+  return <span className={cx("rounded-full px-2 py-0.5 text-xs", cls)}>{children ?? status}</span>;
+}
+
+// Labels are typed as Record<string, string> so API strings can index them; `satisfies` keeps them complete.
 export const REASON_LABEL: Record<string, string> = {
   CUSTOMER_NOT_REACHABLE: "Not reachable",
   ADDRESS_ISSUE: "Address issue",
   FUTURE_DELIVERY_REQUESTED: "Future delivery",
   CUSTOMER_REFUSED: "Refused",
   COD_NOT_READY: "COD not ready",
-};
+} satisfies Record<ReasonCode, string>;
 
-export const LANG_LABEL: Record<string, string> = { en: "English", hinglish: "Hinglish", hi: "हिन्दी", ta: "தமிழ்" };
+export const LANG_LABEL: Record<string, string> = { en: "English", hinglish: "Hinglish", hi: "हिन्दी", ta: "தமிழ்" } satisfies Record<Lang, string>;
+
+/** What the agent may do (brand settings). */
+export const ACTION_LABEL = {
+  reattempt: "Re-schedule delivery",
+  address_update: "Update address",
+  prepaid: "Switch COD to prepaid",
+  rto: "Return to seller",
+} satisfies Record<ActionName, string>;
 
 export const OUTCOME_LABEL: Record<string, string> = {
   reattempt: "Re-attempt booked",
@@ -95,6 +131,11 @@ export const OUTCOME_LABEL: Record<string, string> = {
   opt_out: "Opted out",
   closed: "Closed politely",
 };
+
+/** "06:09 pm" */
+export const clockTime = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+/** "25 Dec, 06:09 pm" */
+export const dateTime = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function timeAgo(iso: string | Date | null | undefined): string {
   if (!iso) return "–";

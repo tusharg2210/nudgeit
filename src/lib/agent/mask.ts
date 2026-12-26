@@ -5,7 +5,7 @@
  * - maskForLog: one-way. Used for every log line.
  */
 
-export interface Masked {
+interface Masked {
   text: string;
   unmask(s: string | null | undefined): string | undefined;
 }

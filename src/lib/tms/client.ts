@@ -10,7 +10,7 @@ import { RateLimiter, type Priority } from "./limiter";
  * - Pagination: async iterator that follows `next_page` until null.
  */
 
-export const NdrSchema = z
+const NdrSchema = z
   .object({
     ndr_id: z.string(),
     awb: z.string(),
@@ -36,7 +36,7 @@ const NdrPageSchema = z.object({
   next_page: z.number().nullable(),
 });
 
-export const ShipmentSchema = z
+const ShipmentSchema = z
   .object({
     awb: z.string(),
     status: z.string(),
@@ -50,7 +50,7 @@ export const ShipmentSchema = z
   .passthrough();
 export type Shipment = z.infer<typeof ShipmentSchema>;
 
-export interface TmsCallLog {
+interface TmsCallLog {
   method: string;
   path: string;
   status: number | null;
@@ -73,16 +73,9 @@ export class TmsDomainError extends Error {
 }
 
 /** TMS still failing after all retries / time budget. The write may or may not have happened. */
-export class TmsUnavailableError extends Error {
-  constructor(
-    message: string,
-    public lastStatus: number | null,
-  ) {
-    super(message);
-  }
-}
+export class TmsUnavailableError extends Error {}
 
-export interface RequestOptions {
+interface RequestOptions {
   body?: unknown;
   idempotencyKey?: string;
   priority?: Priority;
@@ -90,7 +83,7 @@ export interface RequestOptions {
   budgetMs?: number;
 }
 
-export interface TmsClientOptions {
+interface TmsClientOptions {
   apiKey: string;
   baseUrl?: string;
   fetchImpl?: typeof fetch;
@@ -104,7 +97,7 @@ export interface TmsClientOptions {
 }
 
 const limiters = new Map<string, RateLimiter>();
-export function limiterFor(apiKey: string): RateLimiter {
+function limiterFor(apiKey: string): RateLimiter {
   const k = hashKey(apiKey);
   let l = limiters.get(k);
   if (!l) limiters.set(k, (l = new RateLimiter()));
@@ -139,14 +132,9 @@ export class TmsClient {
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   }
 
-  get rateStats() {
-    return this.limiter.stats();
-  }
-
   async request<T = unknown>(method: "GET" | "POST", path: string, o: RequestOptions = {}): Promise<{ status: number; data: T; replay: boolean }> {
     const started = Date.now();
     const budget = o.budgetMs ?? 25_000;
-    let lastStatus: number | null = null;
     let lastError = "";
     for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
       await this.limiter.acquire(o.priority ?? (method === "POST" ? 0 : 1));
@@ -165,7 +153,6 @@ export class TmsClient {
           signal: AbortSignal.timeout(this.attemptTimeoutMs),
         });
         status = res.status;
-        lastStatus = status;
         const replay = res.headers.get("idempotent-replay") === "true";
         const text = await res.text();
         const json = text ? safeJson(text) : null;
@@ -195,7 +182,7 @@ export class TmsClient {
       if (Date.now() - started + backoff > budget) break;
       await this.sleep(backoff);
     }
-    throw new TmsUnavailableError(`TMS ${method} ${path} failed: ${lastError}`, lastStatus);
+    throw new TmsUnavailableError(`TMS ${method} ${path} failed: ${lastError}`);
   }
 
   // ------------------------------------------------------------------ reads
@@ -205,11 +192,11 @@ export class TmsClient {
   }
 
   /** Iterate every NDR across pages. */
-  async *iterateNdrs(status: "open" | "closed" = "open", startPage = 1): AsyncGenerator<{ ndr: Ndr; page: number }> {
-    let page: number | null = startPage;
+  async *iterateNdrs(status: "open" | "closed" = "open"): AsyncGenerator<Ndr> {
+    let page: number | null = 1;
     while (page !== null) {
       const res: z.infer<typeof NdrPageSchema> = await this.listNdrs(page, status);
-      for (const ndr of res.data) yield { ndr, page: res.page };
+      yield* res.data;
       page = res.next_page;
     }
   }
@@ -252,9 +239,6 @@ export class TmsClient {
   // ------------------------------------------------------------------ sandbox helpers
   createSandboxNdr(body: { reason_code: string; language?: string; customer_name?: string }) {
     return this.request<Ndr>("POST", `/v1/sandbox/ndr`, { body, idempotencyKey: `sandbox-${Date.now()}-${Math.random()}` });
-  }
-  registerWebhook(url: string) {
-    return this.request("POST", `/v1/webhooks`, { body: { url }, idempotencyKey: idempotencyKey({ awb: "-", ndrId: "-", action: "webhook", payload: { url } }) });
   }
 }
 

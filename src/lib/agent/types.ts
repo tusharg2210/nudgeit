@@ -1,11 +1,13 @@
-export type Lang = "en" | "hinglish" | "hi" | "ta";
-export type Slot = "morning" | "afternoon" | "evening";
-export type ReasonCode =
-  | "CUSTOMER_NOT_REACHABLE"
-  | "ADDRESS_ISSUE"
-  | "FUTURE_DELIVERY_REQUESTED"
-  | "CUSTOMER_REFUSED"
-  | "COD_NOT_READY";
+/** Single source of truth for the fixed value lists (types, validation and UI labels all derive from these). */
+export const LANGS = ["en", "hinglish", "hi", "ta"] as const;
+export const SLOTS = ["morning", "afternoon", "evening"] as const;
+export const REASON_CODES = ["CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "FUTURE_DELIVERY_REQUESTED", "CUSTOMER_REFUSED", "COD_NOT_READY"] as const;
+export const ACTIONS = ["reattempt", "address_update", "prepaid", "rto"] as const;
+
+export type Lang = (typeof LANGS)[number];
+export type Slot = (typeof SLOTS)[number];
+export type ReasonCode = (typeof REASON_CODES)[number];
+export type ActionName = (typeof ACTIONS)[number];
 
 export type Stage =
   | "awaiting_details"
@@ -15,13 +17,18 @@ export type Stage =
   | "opted_out"
   | "needs_human";
 
+/** The agent is still talking to the customer. */
+export const ACTIVE_STAGES = ["awaiting_details", "awaiting_confirmation"] as const satisfies readonly Stage[];
+/** Nothing more for the agent to do. */
+export const DONE_STAGES = ["resolved", "closed", "opted_out"] as const satisfies readonly Stage[];
+/** Outcomes that keep the shipment out of RTO. */
+export const RESCUE_ACTIONS = ["reattempt", "address_update", "prepaid"] as const satisfies readonly ActionName[];
+
 export type Outcome =
   | { action: "reattempt"; date: string; slot: Slot }
   | { action: "address_update"; line1: string; landmark: string; pincode: string; city: string }
   | { action: "prepaid" }
   | { action: "rto"; reason: string };
-
-export type ActionName = Outcome["action"];
 
 /** What the agent knows about the failed delivery (from the TMS NDR event). */
 export interface NdrContext {
@@ -46,8 +53,8 @@ export interface BrandSettings {
 
 export const DEFAULT_BRAND: BrandSettings = {
   tone: "friendly",
-  allowedActions: ["reattempt", "address_update", "prepaid", "rto"],
-  languages: ["en", "hinglish", "hi", "ta"],
+  allowedActions: [...ACTIONS],
+  languages: [...LANGS],
   opsContact: "1800-200-3355",
 };
 

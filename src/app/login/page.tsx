@@ -2,12 +2,14 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { Button, Card, Logo } from "@/components/ui";
+import { postJson } from "@/components/hooks";
+import { Button, Card, inputClass, Logo } from "@/components/ui";
+import { DEMO_LOGIN } from "@/lib/demo";
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const [username, setUsername] = useState("ops@dellivery.demo");
+  const [username, setUsername] = useState(DEMO_LOGIN.username);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -16,9 +18,9 @@ function LoginForm() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+    const r = await postJson("/api/auth/login", { username, password });
     setBusy(false);
-    if (!res.ok) return setError((await res.json()).error ?? "Login failed");
+    if (!r.ok) return setError(r.data.error ?? "Login failed");
     router.push(params.get("next") || "/ops");
     router.refresh();
   }
@@ -31,11 +33,11 @@ function LoginForm() {
       <form onSubmit={submit} className="mt-6 space-y-4">
         <label className="block text-sm">
           <span className="text-slate-600">Email</span>
-          <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-brand-600" value={username} onChange={(e) => setUsername(e.target.value)} />
+          <input className={`mt-1 w-full ${inputClass}`} value={username} onChange={(e) => setUsername(e.target.value)} />
         </label>
         <label className="block text-sm">
           <span className="text-slate-600">Password</span>
-          <input type="password" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-brand-600" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input type="password" className={`mt-1 w-full ${inputClass}`} value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         {error && <p className="text-sm text-rose-600">{error}</p>}
         <Button className="w-full" disabled={busy}>
@@ -45,9 +47,9 @@ function LoginForm() {
       <div className="mt-6 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
         <p className="font-medium text-slate-700">Demo access</p>
         <p className="mt-1">
-          Email: <code>ops@dellivery.demo</code>
+          Email: <code>{DEMO_LOGIN.username}</code>
           <br />
-          Password: <code>nudgeit-demo</code>
+          Password: <code>{DEMO_LOGIN.password}</code>
         </p>
       </div>
     </Card>

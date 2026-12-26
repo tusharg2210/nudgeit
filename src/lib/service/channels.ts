@@ -5,7 +5,7 @@ type Conversation = typeof schema.conversations.$inferSelect;
 
 const TG = () => process.env.TELEGRAM_BOT_TOKEN;
 
-export async function telegram(method: string, body: Record<string, unknown>) {
+async function telegram(method: string, body: Record<string, unknown>) {
   const res = await fetch(`https://api.telegram.org/bot${TG()}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -16,6 +16,9 @@ export async function telegram(method: string, body: Record<string, unknown>) {
   if (!json.ok) throw new Error(`telegram ${method}: ${json.description ?? res.status}`);
   return json.result;
 }
+
+/** Send a text message to a Telegram chat. */
+export const sendTelegram = (chatId: string, text: string) => telegram("sendMessage", { chat_id: chatId, text, disable_web_page_preview: true });
 
 /** Secret Telegram must echo in X-Telegram-Bot-Api-Secret-Token (derived, never the bot token itself). */
 export const telegramSecret = () => createHash("sha256").update(`tg|${process.env.APP_SECRET ?? ""}`).digest("hex").slice(0, 48);
@@ -46,5 +49,5 @@ export async function registerTelegramWebhook(publicUrl: string) {
  * Callers must go through `send()` in conversations.ts (opt-out + promise checks), never call this directly.
  */
 export async function deliverToChannel(conv: Conversation, text: string): Promise<void> {
-  if (conv.telegramChatId && TG()) await telegram("sendMessage", { chat_id: conv.telegramChatId, text, disable_web_page_preview: true });
+  if (conv.telegramChatId && TG()) await sendTelegram(conv.telegramChatId, text);
 }

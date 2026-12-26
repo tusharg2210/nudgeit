@@ -1,8 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 
-
-/** Liveness + DB ping. The uptime pinger hits this every 5 minutes (keeps Render and Supabase awake). */
+/** Liveness + DB ping. The uptime pinger hits this every 10 minutes (keeps Render and Supabase awake). */
 export async function GET() {
   const started = Date.now();
   try {

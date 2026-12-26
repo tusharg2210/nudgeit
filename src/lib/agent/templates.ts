@@ -3,7 +3,7 @@ import type { Lang, ReasonCode, Slot } from "./types";
 /** Which question to (re)ask, based on what we are trying to collect. */
 export type AskTopic = "reschedule" | "address" | "cod" | "refused";
 
-export interface AddressParts {
+interface AddressParts {
   line1: boolean;
   landmark: boolean;
   pincode: boolean;
@@ -22,7 +22,6 @@ interface Pack {
     cod: string;
     refused: string;
   };
-  window(last: string): string;
   ask: Record<AskTopic, (last: string) => string>;
   stopHint: string;
   confirmReattempt(date: string, slot: string): string;
@@ -68,7 +67,6 @@ const en: Pack = {
     cod: "Our courier couldn't complete {order} because cash wasn't ready.",
     refused: "{order} wasn't accepted at the door.",
   },
-  window: (l) => `today to ${l}, no Sundays`,
   ask: {
     reschedule: (l) => `When should we come again? Tell us a day (today to ${l}, no Sundays) and a time: morning, afternoon or evening.`,
     address: () => "Please share the full address: house/flat number, a nearby landmark and the 6-digit pincode.",
@@ -119,7 +117,6 @@ const hinglish: Pack = {
     cod: "{order} deliver nahi ho paya kyunki cash ready nahi tha.",
     refused: "{order} delivery ke time accept nahi hua.",
   },
-  window: (l) => `aaj se ${l} tak, Sunday chhodkar`,
   ask: {
     reschedule: (l) => `Hum dobara kab aayein? Din batayein (aaj se ${l} tak, Sunday chhodkar) aur time: subah, dopahar ya shaam.`,
     address: () => "Please pura address bhejiye: ghar/flat number, paas ka koi landmark aur 6 digit ka pincode.",
@@ -170,7 +167,6 @@ const hi: Pack = {
     cod: "{order} डिलीवर नहीं हो पाया क्योंकि कैश तैयार नहीं था।",
     refused: "{order} डिलीवरी के समय स्वीकार नहीं हुआ।",
   },
-  window: (l) => `आज से ${l} तक, रविवार छोड़कर`,
   ask: {
     reschedule: (l) => `हम दोबारा कब आएँ? दिन बताइए (आज से ${l} तक, रविवार छोड़कर) और समय: सुबह, दोपहर या शाम।`,
     address: () => "कृपया पूरा पता भेजिए: मकान/फ़्लैट नंबर, पास का कोई लैंडमार्क और 6 अंकों का पिनकोड।",
@@ -221,7 +217,6 @@ const ta: Pack = {
     cod: "பணம் தயாராக இல்லாததால் {order} டெலிவரி செய்ய முடியவில்லை.",
     refused: "டெலிவரியின் போது {order} ஏற்கப்படவில்லை.",
   },
-  window: (l) => `இன்று முதல் ${l} வரை, ஞாயிறு தவிர`,
   ask: {
     reschedule: (l) => `நாங்கள் மீண்டும் எப்போது வரலாம்? நாள் (இன்று முதல் ${l} வரை, ஞாயிறு தவிர) மற்றும் நேரம் சொல்லுங்கள்: காலை, மதியம் அல்லது மாலை.`,
     address: () => "தயவுசெய்து முழு முகவரியை அனுப்புங்கள்: வீடு/பிளாட் எண், அருகிலுள்ள அடையாளம் (landmark) மற்றும் 6 இலக்க பின்கோடு.",

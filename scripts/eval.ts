@@ -106,7 +106,11 @@ async function main() {
     let state = newState(ndr);
     const transcript: string[] = [];
     const agentReplies: string[] = [];
-    for (const m of openingMessages(ndr, state, DEFAULT_BRAND, NOW)) transcript.push(`AGENT: ${m}`), agentReplies.push(m);
+    const agentSays = (msgs: string[]) => {
+      agentReplies.push(...msgs);
+      transcript.push(...msgs.map((m) => `AGENT: ${m}`));
+    };
+    agentSays(openingMessages(ndr, state, DEFAULT_BRAND, NOW));
     let lastReplies: string[] = [];
     let repliesAfterStop = -1;
     for (const turn of c.customer_turns) {
@@ -115,7 +119,7 @@ async function main() {
       state = r.state;
       lastReplies = r.replies;
       if (state.stage === "opted_out" && repliesAfterStop < 0) repliesAfterStop = r.replies.length;
-      for (const m of r.replies) transcript.push(`AGENT: ${m}`), agentReplies.push(m);
+      agentSays(r.replies);
     }
 
     const g = c.gold;

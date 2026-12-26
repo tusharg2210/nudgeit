@@ -2,7 +2,10 @@
  * Minimal ops login: one shared ops account from env (demo credentials are shown on the login page
  * so judges can get in). Session = signed cookie. Uses Web Crypto so it also works in proxy.ts.
  */
+import { DEMO_LOGIN } from "./demo";
+
 export const SESSION_COOKIE = "nudgeit_session";
+export const SESSION_DAYS = 7;
 const enc = new TextEncoder();
 
 async function hmac(data: string): Promise<string> {
@@ -11,8 +14,8 @@ async function hmac(data: string): Promise<string> {
   return Buffer.from(sig).toString("base64url");
 }
 
-export async function createSession(user: string, days = 7): Promise<string> {
-  const payload = `${Buffer.from(user).toString("base64url")}.${Date.now() + days * 86_400_000}`;
+export async function createSession(user: string): Promise<string> {
+  const payload = `${Buffer.from(user).toString("base64url")}.${Date.now() + SESSION_DAYS * 86_400_000}`;
   return `${payload}.${await hmac(payload)}`;
 }
 
@@ -27,5 +30,5 @@ export async function verifySession(token: string | undefined): Promise<string |
 }
 
 export function checkCredentials(user: string, pass: string): boolean {
-  return user === (process.env.OPS_USERNAME ?? "ops@dellivery.demo") && pass === (process.env.OPS_PASSWORD ?? "nudgeit-demo");
+  return user === (process.env.OPS_USERNAME ?? DEMO_LOGIN.username) && pass === (process.env.OPS_PASSWORD ?? DEMO_LOGIN.password);
 }

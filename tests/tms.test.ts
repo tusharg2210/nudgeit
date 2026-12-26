@@ -27,7 +27,7 @@ describe("TMS client", () => {
     const tms = createFakeTms({ ndrCount: 120 });
     const client = fastClient(tms.fetchImpl);
     const seen: string[] = [];
-    for await (const { ndr } of client.iterateNdrs()) seen.push(ndr.ndr_id);
+    for await (const ndr of client.iterateNdrs()) seen.push(ndr.ndr_id);
     expect(seen).toHaveLength(120);
     expect(new Set(seen).size).toBe(120);
   });

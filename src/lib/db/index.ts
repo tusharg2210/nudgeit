@@ -6,7 +6,7 @@ type DB = ReturnType<typeof drizzle<typeof schema>>;
 
 const g = globalThis as unknown as { __nudgeitDb?: DB; __nudgeitSql?: ReturnType<typeof postgres> };
 
-export function sqlClient() {
+function sqlClient() {
   if (!g.__nudgeitSql) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not set");

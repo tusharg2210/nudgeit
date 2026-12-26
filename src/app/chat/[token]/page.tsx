@@ -2,27 +2,24 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { usePoll } from "@/components/hooks";
-import { cx, LogoMark } from "@/components/ui";
+import { postJson, usePoll } from "@/components/hooks";
+import { clockTime, cx, LogoMark } from "@/components/ui";
+import { DONE_STAGES, type Lang } from "@/lib/agent/types";
+import type { ChatView } from "@/lib/api-types";
 
-type Msg = { id: number; direction: "in" | "out"; sender: string; body: string; createdAt: string };
-type Chat = { brand: string; firstName: string; item?: string; awb: string; stage: string; lang: string; takeover: boolean; telegram: string | null; messages: Msg[] };
-
-const QUICK: Record<string, { confirm: string[]; details: string[]; placeholder: string; typing: string }> = {
+const QUICK: Record<Lang, { confirm: string[]; details: string[]; placeholder: string; typing: string }> = {
   en: { confirm: ["Yes", "No"], details: ["Tomorrow evening", "I'll pay online", "STOP"], placeholder: "Type a message", typing: "typing…" },
   hinglish: { confirm: ["Haan", "Nahi"], details: ["Kal shaam ko", "Online pay karunga", "STOP"], placeholder: "Message likhein", typing: "typing…" },
   hi: { confirm: ["हाँ", "नहीं"], details: ["कल शाम को", "ऑनलाइन पे करूँगा", "STOP"], placeholder: "संदेश लिखें", typing: "लिख रहे हैं…" },
   ta: { confirm: ["ஆம்", "இல்லை"], details: ["நாளை மாலை", "ஆன்லைனில் செலுத்துகிறேன்", "STOP"], placeholder: "செய்தி அனுப்புங்கள்", typing: "தட்டச்சு செய்கிறது…" },
 };
-const SPEECH_LANG: Record<string, string> = { en: "en-IN", hinglish: "en-IN", hi: "hi-IN", ta: "ta-IN" };
+const SPEECH_LANG: Record<Lang, string> = { en: "en-IN", hinglish: "en-IN", hi: "hi-IN", ta: "ta-IN" };
 
 type Recognition = { lang: string; interimResults: boolean; onresult: (e: { results: { 0: { transcript: string } }[] }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void };
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-
 export default function CustomerChat() {
   const { token } = useParams<{ token: string }>();
-  const { data, error, reload } = usePoll<Chat>(`/api/chat/${token}`, 3000);
+  const { data, error, reload } = usePoll<ChatView>(`/api/chat/${token}`, 3000);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -50,7 +47,7 @@ export default function CustomerChat() {
     spoken.current = lastId;
     for (const m of fresh) {
       const u = new SpeechSynthesisUtterance(m.body.replace(/https?:\/\/\S+/g, "").replace(/[✅🙏👋]/gu, ""));
-      u.lang = SPEECH_LANG[data.lang] ?? "en-IN";
+      u.lang = SPEECH_LANG[data.lang];
       window.speechSynthesis.speak(u);
     }
   }, [data, voice]);
@@ -62,7 +59,7 @@ export default function CustomerChat() {
     setPending(t);
     setSending(true);
     try {
-      await fetch(`/api/chat/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t }) });
+      await postJson(`/api/chat/${token}`, { text: t });
       await reload();
     } finally {
       setPending(null);
@@ -82,7 +79,7 @@ export default function CustomerChat() {
       return;
     }
     const rec = new Ctor();
-    rec.lang = SPEECH_LANG[data?.lang ?? "en"] ?? "en-IN";
+    rec.lang = SPEECH_LANG[data?.lang ?? "en"];
     rec.interimResults = false;
     rec.onresult = (e) => void send(e.results[0][0].transcript);
     rec.onend = () => setListening(false);
@@ -93,8 +90,8 @@ export default function CustomerChat() {
   }
 
   if (error && !data) return <main className="grid min-h-screen place-items-center p-6 text-slate-600">This chat link is not valid.</main>;
-  const q = QUICK[data?.lang ?? "en"] ?? QUICK.en;
-  const done = data && ["resolved", "closed", "opted_out"].includes(data.stage);
+  const q = QUICK[data?.lang ?? "en"];
+  const done = data && (DONE_STAGES as readonly string[]).includes(data.stage);
   const quick = !data || done || data.takeover ? [] : data.stage === "awaiting_confirmation" ? q.confirm : q.details;
 
   return (
@@ -134,7 +131,7 @@ export default function CustomerChat() {
                 {m.body.split(/(https?:\/\/\S+)/g).map((part, i) =>
                   /^https?:\/\//.test(part) ? <a key={i} href={part} target="_blank" className="text-sky-700 underline">{part}</a> : part,
                 )}
-                <div className="mt-0.5 text-right text-[10px] text-slate-500">{time(m.createdAt)}{m.direction === "in" && " ✓✓"}</div>
+                <div className="mt-0.5 text-right text-[10px] text-slate-500">{clockTime(m.createdAt)}{m.direction === "in" && " ✓✓"}</div>
               </div>
             </div>
           ))}

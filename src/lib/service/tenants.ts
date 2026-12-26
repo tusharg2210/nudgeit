@@ -7,20 +7,25 @@ import { maskForLog } from "../agent/mask";
 export type Tenant = typeof schema.tenants.$inferSelect;
 
 /** Find or register the tenant for a TMS API key. */
-export async function tenantForKey(apiKey: string, source: "ops" | "eval", name?: string): Promise<Tenant> {
-  const id = hashKey(apiKey);
-  const found = await db().select().from(schema.tenants).where(eq(schema.tenants.id, id)).limit(1);
-  if (found[0]) return found[0];
-  const [row] = await db()
-    .insert(schema.tenants)
-    .values({ id, name: name ?? (source === "eval" ? `Eval ${id.slice(0, 6)}` : `TMS ${id.slice(0, 6)}`), apiKeyEnc: encrypt(apiKey), source })
-    .onConflictDoNothing()
-    .returning();
-  return row ?? (await db().select().from(schema.tenants).where(eq(schema.tenants.id, id)).limit(1))[0];
-}
-
 export async function getTenant(id: string): Promise<Tenant | undefined> {
   return (await db().select().from(schema.tenants).where(eq(schema.tenants.id, id)).limit(1))[0];
+}
+
+export async function opsTenant(): Promise<Tenant | undefined> {
+  return (await db().select().from(schema.tenants).where(eq(schema.tenants.source, "ops")).limit(1))[0];
+}
+
+/** Find or register the tenant for a TMS API key. */
+export async function tenantForKey(apiKey: string, source: "ops" | "eval", name?: string): Promise<Tenant> {
+  const id = hashKey(apiKey);
+  const found = await getTenant(id);
+  if (found) return found;
+  const [row] = await db()
+    .insert(schema.tenants)
+    .values({ id, name: name ?? `${source === "eval" ? "Eval" : "TMS"} ${id.slice(0, 6)}`, apiKeyEnc: encrypt(apiKey), source })
+    .onConflictDoNothing()
+    .returning();
+  return row ?? (await getTenant(id))!;
 }
 
 const clients = new Map<string, TmsClient>();
@@ -58,7 +63,7 @@ export function clientFor(t: Tenant): TmsClient {
  * we create one sandbox tenant once and keep it, so the live link works with nobody configuring it.
  */
 export async function ensureOpsTenant(): Promise<Tenant | null> {
-  const existing = (await db().select().from(schema.tenants).where(eq(schema.tenants.source, "ops")).limit(1))[0];
+  const existing = await opsTenant();
   if (existing) return existing;
   let apiKey = process.env.OPS_TMS_API_KEY;
   if (!apiKey) {
@@ -81,8 +86,4 @@ export async function ensureOpsTenant(): Promise<Tenant | null> {
   const t = await tenantForKey(apiKey, "ops", "Dellivery (sandbox)");
   await db().update(schema.tenants).set({ source: "ops", pollEnabled: true, autoContact: true, name: "Dellivery (sandbox)" }).where(eq(schema.tenants.id, t.id));
   return { ...t, source: "ops", pollEnabled: true, autoContact: true };
-}
-
-export async function opsTenant(): Promise<Tenant | null> {
-  return (await db().select().from(schema.tenants).where(eq(schema.tenants.source, "ops")).limit(1))[0] ?? null;
 }

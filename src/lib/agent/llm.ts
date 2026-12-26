@@ -7,7 +7,7 @@ import type { LlmExtraction, Lang, ReasonCode, Stage } from "./types";
  * It never writes customer-facing text.
  */
 
-export interface LlmUsage {
+interface LlmUsage {
   model: string;
   inputTokens: number;
   outputTokens: number;

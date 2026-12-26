@@ -1,24 +1,24 @@
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { handleMessage, newState, openingMessages, reminderMessage } from "../agent/engine";
 import { findPromise } from "../agent/guard";
 import { createGeminiExtractor } from "../agent/llm";
 import { onNoReply } from "../agent/noreply";
-import type { ConvState, NdrContext, Outcome, Ports, ReasonCode, TimelineNote } from "../agent/types";
+import { ACTIVE_STAGES, type ConvState, type Lang, type NdrContext, type Outcome, type Ports, type ReasonCode, type Stage, type TimelineNote } from "../agent/types";
 import { db, schema } from "../db";
 import type { Ndr } from "../tms/client";
 import { performWrite, keyFor, toWriteRequest, type WriteOutcome, type WriteRequest } from "../tms/writeback";
 import { brandSettings } from "./brands";
 import { hashPhone, randomToken } from "./crypto";
 import { withLock } from "./lock";
-import { clientFor, getTenant, type Tenant } from "./tenants";
-import { deliverToChannel } from "./channels";
+import { clientFor, ensureOpsTenant, getTenant, type Tenant } from "./tenants";
+import { deliverToChannel, telegramBotUsername } from "./channels";
 
-export type Conversation = typeof schema.conversations.$inferSelect;
-export type NdrRow = typeof schema.ndrs.$inferSelect;
+type Conversation = typeof schema.conversations.$inferSelect;
+type NdrRow = typeof schema.ndrs.$inferSelect;
 
 const REMINDER_AFTER = () => Number(process.env.REMINDER_AFTER_SECONDS ?? 1800) * 1000;
 const HANDOFF_AFTER = () => Number(process.env.HANDOFF_AFTER_SECONDS ?? 3600) * 1000;
-const ACTIVE = ["awaiting_details", "awaiting_confirmation"];
+const isActive = (stage: string) => (ACTIVE_STAGES as readonly string[]).includes(stage);
 
 // ------------------------------------------------------------------ timeline
 export async function addTimeline(
@@ -31,7 +31,7 @@ export async function addTimeline(
 }
 
 // ------------------------------------------------------------------ NDR ingestion
-export function ndrToContext(n: NdrRow): NdrContext {
+function ndrToContext(n: NdrRow): NdrContext {
   return {
     awb: n.awb,
     ndrId: n.ndrId,
@@ -91,7 +91,7 @@ async function isOptedOut(tenantId: string, awb: string) {
  * Every outgoing message goes through here: agent replies, reminders, ops messages, Telegram, voice.
  * Opted-out customers are never messaged (except the single opt-out confirmation), and promises are blocked.
  */
-export async function send(
+async function send(
   conv: Conversation,
   ndr: NdrRow,
   text: string,
@@ -222,6 +222,40 @@ export async function loadConversation(id: string) {
   return { conv, ndr };
 }
 
+export async function conversationByToken(token: string) {
+  return (await db().select().from(schema.conversations).where(eq(schema.conversations.chatToken, token)).limit(1))[0];
+}
+
+/** What the customer chat page shows. The token in the link is the only credential; no customer PII is returned. */
+export async function chatView(token: string) {
+  const conv = await conversationByToken(token);
+  if (!conv) return null;
+  const messages = await db()
+    .select({ id: schema.messages.id, direction: schema.messages.direction, body: schema.messages.body, createdAt: schema.messages.createdAt })
+    .from(schema.messages)
+    .where(eq(schema.messages.conversationId, conv.id))
+    .orderBy(asc(schema.messages.id));
+  const bot = await telegramBotUsername();
+  return {
+    brand: conv.brand,
+    awb: conv.awb,
+    stage: conv.stage as Stage,
+    lang: conv.lang as Lang,
+    takeover: conv.takeover,
+    telegram: bot ? `https://t.me/${bot}?start=${token}` : null,
+    messages,
+  };
+}
+
+/** Create a fresh failed delivery in the sandbox TMS and start its chat (the "Try it" page and the Telegram bot). */
+export async function startDemoChat(demo: { reason: ReasonCode; language: Lang; name: string }, channel: "web" | "telegram") {
+  const tenant = await ensureOpsTenant();
+  if (!tenant) throw new Error("TMS is not connected");
+  const { data: ndr } = await clientFor(tenant).createSandboxNdr({ reason_code: demo.reason, language: demo.language, customer_name: demo.name });
+  const { row } = await ingestNdr(tenant, ndr, "demo");
+  return { ...(await startConversation(tenant, row, channel)), ndr: row };
+}
+
 /** Start (or return the existing) conversation for an NDR and send the opening message. */
 export async function startConversation(
   tenant: Tenant,
@@ -298,7 +332,7 @@ export async function handleCustomerMessage(conversationId: string, text: string
     const brand = await brandSettings(ndr.brand);
     const result = await handleMessage(prevState, text, ndrToContext(ndr), brand, portsFor(tenant, conv, ndr, opts.budgetMs ?? 20_000));
     const s = result.state;
-    const terminal = !ACTIVE.includes(s.stage);
+    const terminal = !isActive(s.stage);
     const intent = result.notes.find((n) => n.type === "INTENT")?.detail?.intent;
     const nextNudgeAt = terminal ? null : new Date(Date.now() + (s.reminderSent ? HANDOFF_AFTER() : REMINDER_AFTER()));
     const [updated] = await db()
@@ -332,7 +366,7 @@ export async function nudge(conversationId: string) {
     const loaded = await loadConversation(conversationId);
     if (!loaded?.ndr) return;
     const { conv, ndr } = loaded;
-    if (conv.takeover || !ACTIVE.includes(conv.stage) || !conv.nextNudgeAt || conv.nextNudgeAt > new Date()) return;
+    if (conv.takeover || !isActive(conv.stage) || !conv.nextNudgeAt || conv.nextNudgeAt > new Date()) return;
     const { state, action } = onNoReply(conv.state);
     if (action === "remind") {
       const brand = await brandSettings(ndr.brand);

@@ -1,4 +1,5 @@
 import { ButtonLink, Card, Logo, LogoMark } from "@/components/ui";
+import { DEMO_LOGIN } from "@/lib/demo";
 
 const STEPS = [
   { t: "Picks up the failed delivery", d: "New NDRs come in from the Dellivery TMS every few minutes." },
@@ -24,7 +25,7 @@ export default function Home() {
             <ButtonLink href="/try">Try it as a customer</ButtonLink>
             <ButtonLink href="/ops" variant="secondary">Open ops console</ButtonLink>
           </div>
-          <p className="mt-3 text-sm text-slate-500">Demo login: ops@dellivery.demo / nudgeit-demo</p>
+          <p className="mt-3 text-sm text-slate-500">Demo login: {DEMO_LOGIN.username} / {DEMO_LOGIN.password}</p>
         </div>
         <div className="hidden lg:block">
           <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-xl shadow-slate-200/60">

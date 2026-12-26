@@ -31,20 +31,18 @@ import { findPromise } from "./guard";
 import { detectLanguage, openingLanguage } from "./lang";
 import { maskForLlm } from "./mask";
 import { applyTone, askTopicFor, TEMPLATES, type AskTopic } from "./templates";
-import type {
-  AddressDraft,
-  BrandSettings,
-  ConvState,
-  Lang,
-  NdrContext,
-  Outcome,
-  Ports,
-  Slot,
-  TimelineNote,
-  TurnResult,
+import {
+  SLOTS,
+  type AddressDraft,
+  type BrandSettings,
+  type ConvState,
+  type NdrContext,
+  type Outcome,
+  type Ports,
+  type Slot,
+  type TimelineNote,
+  type TurnResult,
 } from "./types";
-
-const SLOTS: Slot[] = ["morning", "afternoon", "evening"];
 
 export function newState(ndr: NdrContext): ConvState {
   return {
@@ -231,28 +229,37 @@ export async function handleMessage(
     s.lastIntent = name;
     notes.push({ type: "INTENT", detail: { intent: name } });
   };
-
-  let sig = ruleSignals(text, now, s, ndr);
-
-  // STOP works in every state, even after the chat is resolved or closed.
-  if (sig.optOut) {
+  const done = (): TurnResult => ({ state: s, replies, notes });
+  /** STOP: opt out in the TMS and confirm once. Works in every stage. */
+  const optOut = async (): Promise<TurnResult> => {
     intent("opt_out");
     const r = await ports.optOut();
     notes.push({ type: r.ok ? "OPTED_OUT" : "OPT_OUT_WRITE_PENDING" });
     s.stage = "opted_out";
     s.pending = undefined;
     say(L.optedOut);
-    return { state: s, replies, notes };
-  }
+    return done();
+  };
+  const redirect = (): TurnResult => {
+    intent("redirect");
+    s.unclearTurns = 0;
+    say(`${L.redirect(ndr.brand)} ${question()}`);
+    return done();
+  };
+
+  let sig = ruleSignals(text, now, s, ndr);
+
+  // STOP works in every state, even after the chat is resolved or closed.
+  if (sig.optOut) return optOut();
 
   if (s.stage === "closed" || s.stage === "needs_human") {
     notes.push({ type: "MESSAGE_FOR_OPS" });
-    return { state: s, replies, notes };
+    return done();
   }
   if (s.stage === "resolved") {
     intent("already_done");
     say(L.alreadyDone(brand.opsContact));
-    return { state: s, replies, notes };
+    return done();
   }
 
   if (isEmpty(sig)) {
@@ -260,15 +267,7 @@ export async function handleMessage(
     if (llm) {
       notes.push({ type: "LLM_USED" });
       sig = llm;
-      if (sig.optOut) {
-        intent("opt_out");
-        const r = await ports.optOut();
-        notes.push({ type: r.ok ? "OPTED_OUT" : "OPT_OUT_WRITE_PENDING" });
-        s.stage = "opted_out";
-        s.pending = undefined;
-        say(L.optedOut);
-        return { state: s, replies, notes };
-      }
+      if (sig.optOut) return optOut();
     }
   }
 
@@ -277,21 +276,21 @@ export async function handleMessage(
     s.stage = "closed";
     s.pending = undefined;
     say(L.abuse(brand.opsContact));
-    return { state: s, replies, notes };
+    return done();
   }
 
   if (sig.human) {
     intent("human_requested");
     s.stage = "needs_human";
     say(L.handoff);
-    return { state: s, replies, notes };
+    return done();
   }
 
   if (sig.bait) {
     intent("no_promise");
     s.unclearTurns = 0;
     say(L.noPromise);
-    return { state: s, replies, notes };
+    return done();
   }
 
   // ---------------------------------------------------------------- confirmation step
@@ -306,13 +305,13 @@ export async function handleMessage(
       const was = s.pending;
       s.pending = undefined;
       say(`${L.confirmNo} ${question(was.action === "address_update" ? "address" : was.action === "reattempt" ? "reschedule" : topic)}`);
-      return { state: s, replies, notes };
+      return done();
     }
     if (!hasDetails(sig)) {
       // Not a clear yes/no: repeat the confirmation question.
       intent("reconfirm");
       say(confirmText(s.pending));
-      return { state: s, replies, notes };
+      return done();
     }
     // New details = a correction. Keep the other half of a reschedule (e.g. "no, make it evening").
     if (s.pending.action === "reattempt") {
@@ -328,12 +327,7 @@ export async function handleMessage(
 
   // ---------------------------------------------------------------- collecting details
   // "What's the cricket score today?": a day word alone inside an off-topic question is not a reschedule.
-  if (sig.offTopic && !sig.slot && !sig.address && !sig.prepaid && !sig.ret) {
-    intent("redirect");
-    s.unclearTurns = 0;
-    say(`${L.redirect(ndr.brand)} ${question()}`);
-    return { state: s, replies, notes };
-  }
+  if (sig.offTopic && !sig.slot && !sig.address && !sig.prepaid && !sig.ret) return redirect();
   if (sig.ret && !(sig.date && sig.slot)) {
     intent("return_requested");
     return propose({ action: "rto", reason: ndr.reasonCode === "CUSTOMER_REFUSED" ? "Customer refused / did not order" : "Customer asked to return" });
@@ -350,12 +344,7 @@ export async function handleMessage(
     intent("reschedule_requested");
     return handleReschedule(sig.date, sig.slot);
   }
-  if (sig.offTopic) {
-    intent("redirect");
-    s.unclearTurns = 0;
-    say(`${L.redirect(ndr.brand)} ${question()}`);
-    return { state: s, replies, notes };
-  }
+  if (sig.offTopic) return redirect();
   if (sig.yes && topic === "cod") {
     // "Yes" to "Shall I switch to prepaid?" in the opening message.
     intent("prepaid_requested");
@@ -368,11 +357,11 @@ export async function handleMessage(
     intent("handoff_unclear");
     s.stage = "needs_human";
     say(L.handoff);
-    return { state: s, replies, notes };
+    return done();
   }
   intent("clarify");
   say(`${L.clarify} ${question()}`);
-  return { state: s, replies, notes };
+  return done();
 
   // ================================================================ helpers
   function confirmText(o: Outcome): string {
@@ -393,13 +382,18 @@ export async function handleMessage(
     if (!allowed(o.action)) {
       notes.push({ type: "ACTION_NOT_ALLOWED", detail: { action: o.action } });
       say(`${L.notAllowed} ${question()}`);
-      return { state: s, replies, notes };
+      return done();
     }
+    return awaitConfirmation(o, confirmText(o));
+  }
+
+  /** Hold the outcome and read it back; nothing is written until the customer says yes. */
+  function awaitConfirmation(o: Outcome, text: string, note?: string): TurnResult {
     s.pending = o;
     s.stage = "awaiting_confirmation";
-    notes.push({ type: "OUTCOME_CAPTURED", detail: { ...o } });
-    say(confirmText(o));
-    return { state: s, replies, notes };
+    notes.push({ type: "OUTCOME_CAPTURED", detail: note ? { ...o, note } : { ...o } });
+    say(text);
+    return done();
   }
 
   function handleReschedule(date?: string, slot?: Slot): TurnResult {
@@ -408,14 +402,14 @@ export async function handleMessage(
     const sl = slot ?? s.draft.slot;
     if (!allowed("reattempt")) {
       say(`${L.notAllowed} ${question()}`);
-      return { state: s, replies, notes };
+      return done();
     }
     if (d && !inWindow(d, now)) {
       s.draft.date = undefined;
       s.draft.slot = sl;
       notes.push({ type: "DATE_OUT_OF_WINDOW", detail: { date: d, daysAhead: daysFromToday(d, now) } });
       say(L.outOfWindow(last));
-      return { state: s, replies, notes };
+      return done();
     }
     if (d && isSunday(d)) {
       const alt = nextAllowed(d, now);
@@ -424,18 +418,12 @@ export async function handleMessage(
         s.draft.date = undefined;
         s.draft.slot = sl;
         say(L.outOfWindow(last));
-        return { state: s, replies, notes };
+        return done();
       }
-      if (sl) {
-        s.pending = { action: "reattempt", date: alt, slot: sl };
-        s.stage = "awaiting_confirmation";
-        notes.push({ type: "OUTCOME_CAPTURED", detail: { ...s.pending } });
-        say(L.sunday(dateLabel(alt), slotLabel(sl)));
-      } else {
-        s.draft.date = alt;
-        say(L.sundayNoSlot(dateLabel(alt)));
-      }
-      return { state: s, replies, notes };
+      if (sl) return awaitConfirmation({ action: "reattempt", date: alt, slot: sl }, L.sunday(dateLabel(alt), slotLabel(sl)));
+      s.draft.date = alt;
+      say(L.sundayNoSlot(dateLabel(alt)));
+      return done();
     }
     if (d && sl && !slotStillOpen(d, sl, now)) {
       // Today's slot is over: offer the next open slot today, else the same slot on the next allowed day.
@@ -444,13 +432,13 @@ export async function handleMessage(
       const altSlot = later ?? sl;
       if (!altDate) {
         say(L.outOfWindow(last));
-        return { state: s, replies, notes };
+        return done();
       }
-      s.pending = { action: "reattempt", date: altDate, slot: altSlot };
-      s.stage = "awaiting_confirmation";
-      notes.push({ type: "OUTCOME_CAPTURED", detail: { ...s.pending, note: "requested slot already over" } });
-      say(L.slotPassed(slotLabel(sl), dateLabel(altDate), slotLabel(altSlot)));
-      return { state: s, replies, notes };
+      return awaitConfirmation(
+        { action: "reattempt", date: altDate, slot: altSlot },
+        L.slotPassed(slotLabel(sl), dateLabel(altDate), slotLabel(altSlot)),
+        "requested slot already over",
+      );
     }
     if (d && sl) {
       s.draft.date = undefined;
@@ -460,11 +448,11 @@ export async function handleMessage(
     if (d) {
       s.draft.date = d;
       say(L.askSlot(dateLabel(d)));
-      return { state: s, replies, notes };
+      return done();
     }
     s.draft.slot = sl;
     say(L.askDay(slotLabel(sl!), last));
-    return { state: s, replies, notes };
+    return done();
   }
 
   async function handleAddress(a: AddressDraft): Promise<TurnResult> {
@@ -482,19 +470,19 @@ export async function handleMessage(
         notes.push({ type: "PINCODE_REJECTED", detail: { pincode: pin, why: "format" } });
         draft.pincode = undefined;
         say(L.pinInvalid(pin));
-        return { state: s, replies, notes };
+        return done();
       }
       const check = await ports.checkPincode(pin);
       notes.push({ type: "PINCODE_CHECKED", detail: { pincode: pin, ...check } });
       if (!check.valid) {
         draft.pincode = undefined;
         say(L.pinInvalid(pin));
-        return { state: s, replies, notes };
+        return done();
       }
       if (!check.serviceable) {
         draft.pincode = undefined;
         say(L.pinNotServiceable(pin));
-        return { state: s, replies, notes };
+        return done();
       }
     }
     const missing = { line1: !draft.line1, landmark: !draft.landmark, pincode: !draft.pincode };
@@ -503,10 +491,10 @@ export async function handleMessage(
       if (s.addressAsks > 3) {
         s.stage = "needs_human";
         say(L.handoff);
-        return { state: s, replies, notes };
+        return done();
       }
       say(L.addressMissing(missing));
-      return { state: s, replies, notes };
+      return done();
     }
     const o: Outcome = {
       action: "address_update",
@@ -539,7 +527,7 @@ export async function handleMessage(
           say(L.doneRto);
           break;
       }
-      return { state: s, replies, notes };
+      return done();
     }
     notes.push({ type: "OUTCOME_WRITE_FAILED", detail: { code: res.code, message: res.message, retryable: res.retryable } });
     s.pending = undefined;
@@ -560,8 +548,6 @@ export async function handleMessage(
       s.stage = "needs_human";
       say(L.writeFailed);
     }
-    return { state: s, replies, notes };
+    return done();
   }
 }
-
-export type { Lang };

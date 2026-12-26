@@ -39,12 +39,6 @@ export class RateLimiter {
     this.drain();
   }
 
-  /** Requests used in the current window (for the integration page). */
-  stats() {
-    this.prune();
-    return { used: this.stamps.length, limit: this.limit, queued: this.waiters.length, pausedMs: Math.max(0, this.pausedUntil - this.now()) };
-  }
-
   private prune() {
     const cutoff = this.now() - this.windowMs;
     while (this.stamps.length && this.stamps[0] <= cutoff) this.stamps.shift();

@@ -5,8 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { usePoll } from "@/components/hooks";
 import { cx, Logo } from "@/components/ui";
-
-type Counts = { active: number; needsHuman: number; takeover: number; resolved: number; total: number; backlog: number };
+import type { Counts } from "@/lib/api-types";
 
 const I = {
   inbox: "M3 13h4l2 3h6l2-3h4M5 5h14l2 8v6H3v-6z",

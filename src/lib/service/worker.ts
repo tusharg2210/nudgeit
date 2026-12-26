@@ -22,7 +22,7 @@ export function startWorker() {
   console.log(`[worker] started, every ${every / 1000}s`);
 }
 
-export async function tick() {
+async function tick() {
   if (g.__nudgeitTick) return;
   g.__nudgeitTick = true;
   try {
@@ -88,7 +88,7 @@ async function pollTenants() {
     const client = clientFor(tenant);
     let fresh = 0;
     try {
-      for await (const { ndr } of client.iterateNdrs("open")) {
+      for await (const ndr of client.iterateNdrs("open")) {
         const { row, isNew } = await ingestNdr(tenant, ndr, "poll");
         if (!backfill && isNew && tenant.autoContact && Date.now() - row.attemptedAt.getTime() < windowMs) {
           await startConversation(tenant, row, "web");

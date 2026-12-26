@@ -27,12 +27,13 @@ export function toWriteRequest(awb: string, ndrId: string, o: Outcome | { action
 
 /** Idempotency key for a write. The note is excluded so re-wording never creates a second booking. */
 export function keyFor(w: WriteRequest): string {
-  const { note: _note, ...rest } = w.payload as Record<string, unknown> & { note?: unknown };
-  return idempotencyKey({ awb: w.awb, ndrId: w.ndrId, action: w.action, payload: rest });
+  const payload = { ...w.payload };
+  delete payload.note;
+  return idempotencyKey({ awb: w.awb, ndrId: w.ndrId, action: w.action, payload });
 }
 
 /** Does the shipment already reflect this write? Used when the TMS lost our response. */
-export function alreadyApplied(w: WriteRequest, s: Shipment): boolean {
+function alreadyApplied(w: WriteRequest, s: Shipment): boolean {
   const p = w.payload as Record<string, string>;
   switch (w.action) {
     case "reattempt":

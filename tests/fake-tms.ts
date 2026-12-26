@@ -5,7 +5,7 @@
  *  - "lost responses": the write is committed, then the response is dropped (500 or network error)
  *  - 429 bursts with Retry-After
  */
-export interface Chaos {
+interface Chaos {
   failBefore?: number; // probability of 500 before committing
   loseAfterCommit?: number; // probability the response is lost after committing
   rateLimitEvery?: number; // every Nth request returns 429

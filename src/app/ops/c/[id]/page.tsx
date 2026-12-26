@@ -4,18 +4,11 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { postJson, usePoll } from "@/components/hooks";
-import { Button, Card, cx, LANG_LABEL, OUTCOME_LABEL, REASON_LABEL, StageBadge } from "@/components/ui";
+import { Button, Card, clockTime, cx, dateTime, inputClass, LANG_LABEL, Loading, OUTCOME_LABEL, REASON_LABEL, StageBadge, WriteStatus } from "@/components/ui";
+import { SLOTS } from "@/lib/agent/types";
+import type { ConversationDetail } from "@/lib/api-types";
 
-type Msg = { id: number; direction: "in" | "out"; sender: string; body: string; createdAt: string };
-type Ev = { id: number; type: string; actor: string; detail: Record<string, unknown> | null; createdAt: string };
-type Write = { id: number; action: string; payload: Record<string, unknown>; status: string; attempts: number; lastError: string | null; key: string; createdAt: string };
-type Detail = {
-  conv: { id: string; stage: string; lang: string; takeover: boolean; outcomeAction: string | null; handoffReason: string | null; channel: string; chatToken: string | null; startedAt: string };
-  ndr: { awb: string; brand: string; reason: string; remark: string; attemptNo: number; cod: number; item: string; name: string; phone: string; lang: string | null; address: { line1: string; city: string; pincode: string } } | null;
-  messages: Msg[];
-  timeline: Ev[];
-  writes: Write[];
-};
+type Ev = ConversationDetail["timeline"][number];
 
 const EVENT_LABEL: Record<string, string> = {
   NDR_RECEIVED: "NDR received from TMS",
@@ -54,12 +47,9 @@ function describe(e: Ev): string {
   return "";
 }
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-const dateTime = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-
 export default function ConversationPage() {
   const { id } = useParams<{ id: string }>();
-  const { data, error, reload } = usePoll<Detail>(`/api/ops/conversations/${id}`, 3000);
+  const { data, error, reload } = usePoll<ConversationDetail>(`/api/ops/conversations/${id}`, 3000);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -74,7 +64,7 @@ export default function ConversationPage() {
   }, [count]);
 
   if (error && !data) return <p className="text-sm text-rose-600">{error}</p>;
-  if (!data) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (!data) return <Loading />;
   const { conv, ndr } = data;
 
   async function act(fn: () => Promise<{ ok: boolean; data: { error?: string } }>, okText: string) {
@@ -134,7 +124,7 @@ export default function ConversationPage() {
                 >
                   {m.sender === "ops" && <div className="mb-0.5 text-xs font-medium text-violet-700">Ops</div>}
                   {m.body}
-                  <div className="mt-1 text-right text-[10px] text-slate-500">{time(m.createdAt)}</div>
+                  <div className="mt-1 text-right text-[10px] text-slate-500">{clockTime(m.createdAt)}</div>
                 </div>
               </div>
             ))}
@@ -148,7 +138,7 @@ export default function ConversationPage() {
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && void send()}
                   placeholder="Type a message to the customer…"
-                  className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                  className={`flex-1 ${inputClass}`}
                 />
                 <Button disabled={busy || !text.trim()} onClick={send}>Send</Button>
               </div>
@@ -180,11 +170,11 @@ export default function ConversationPage() {
             <Card className="p-4 text-sm">
               <h2 className="mb-3 font-semibold">Update the TMS</h2>
               <div className="flex flex-wrap items-center gap-2">
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-lg border border-slate-300 px-2 py-1.5" />
-                <select value={slot} onChange={(e) => setSlot(e.target.value)} className="rounded-lg border border-slate-300 px-2 py-1.5">
-                  <option value="morning">Morning</option>
-                  <option value="afternoon">Afternoon</option>
-                  <option value="evening">Evening</option>
+                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+                <select value={slot} onChange={(e) => setSlot(e.target.value)} className={inputClass}>
+                  {SLOTS.map((sl) => (
+                    <option key={sl} value={sl}>{sl[0].toUpperCase() + sl.slice(1)}</option>
+                  ))}
                 </select>
                 <Button disabled={busy || !date} onClick={() => apply({ action: "reattempt", date, slot }, "Re-attempt booked")}>Book re-attempt</Button>
               </div>
@@ -205,9 +195,7 @@ export default function ConversationPage() {
                   <li key={w.id} className="rounded-lg border border-slate-200 p-2.5">
                     <div className="flex items-center justify-between">
                       <span className="font-medium">{w.action.replace("_", " ")}</span>
-                      <span className={cx("rounded-full px-2 py-0.5 text-xs", w.status === "succeeded" ? "bg-emerald-50 text-emerald-700" : w.status === "failed" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700")}>
-                        {w.status}
-                      </span>
+                      <WriteStatus status={w.status} />
                     </div>
                     <div className="mt-1 text-xs text-slate-500">
                       {Object.entries(w.payload).filter(([, v]) => v).map(([k, v]) => `${k}: ${String(v)}`).join(" · ") || "–"}

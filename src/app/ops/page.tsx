@@ -4,14 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { postJson, usePoll } from "@/components/hooks";
-import { Button, Card, LANG_LABEL, OUTCOME_LABEL, REASON_LABEL, StageBadge, timeAgo } from "@/components/ui";
-
-type ConvRow = {
-  id: string; awb: string; brand: string; reason: string; stage: string; lang: string; takeover: boolean;
-  outcome: string | null; channel: string; name: string; lastMessageAt: string; lastBody: string | null; lastSender: string | null;
-};
-type BacklogRow = { ndrId: string; awb: string; brand: string; reason: string; remark: string; name: string; lang: string | null; cod: number; attemptedAt: string };
-type ListResp = { view: "conversations"; rows: ConvRow[]; hasMore: boolean; page: number } | { view: "backlog"; rows: BacklogRow[]; hasMore: boolean; page: number };
+import { Button, Card, inputClass, LANG_LABEL, Loading, OUTCOME_LABEL, PageHeader, REASON_LABEL, StageBadge, timeAgo } from "@/components/ui";
+import type { ConversationList } from "@/lib/api-types";
 const QUEUE: Record<string, { title: string; hint: string }> = {
   "": { title: "All conversations", hint: "Every failed delivery the agent has contacted." },
   needs_human: { title: "Needs human", hint: "The agent handed these over: no reply, unclear, or the customer asked for a person." },
@@ -24,6 +18,7 @@ const QUEUE: Record<string, { title: string; hint: string }> = {
 export default function ConversationsPage() {
   const router = useRouter();
   const tab = useSearchParams().get("view") ?? "";
+  const queue = QUEUE[tab] ?? QUEUE[""];
   const [reason, setReason] = useState("");
   const [lang, setLang] = useState("");
   const [q, setQ] = useState("");
@@ -38,7 +33,7 @@ export default function ConversationsPage() {
   if (reason) params.set("reason", reason);
   if (lang) params.set("lang", lang);
   if (q) params.set("q", q);
-  const { data, error } = usePoll<ListResp>(`/api/ops/conversations?${params}`, 5000);
+  const { data, error } = usePoll<ConversationList>(`/api/ops/conversations?${params}`, 5000);
 
   const change = (fn: () => void) => {
     fn();
@@ -54,25 +49,22 @@ export default function ConversationsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">{(QUEUE[tab] ?? QUEUE[""]).title}</h1>
-        <p className="text-sm text-slate-500">{(QUEUE[tab] ?? QUEUE[""]).hint} Refreshes every 5 seconds.</p>
-      </div>
+      <PageHeader title={queue.title} subtitle={`${queue.hint} Refreshes every 5 seconds.`} />
 
       <div className="flex flex-wrap gap-2">
         <input
           placeholder="Search AWB or name"
           value={q}
           onChange={(e) => change(() => setQ(e.target.value))}
-          className="w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600"
+          className={`w-56 ${inputClass}`}
         />
-        <select value={reason} onChange={(e) => change(() => setReason(e.target.value))} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <select value={reason} onChange={(e) => change(() => setReason(e.target.value))} className={inputClass}>
           <option value="">All reasons</option>
           {Object.entries(REASON_LABEL).map(([k, v]) => (
             <option key={k} value={k}>{v}</option>
           ))}
         </select>
-        <select value={lang} onChange={(e) => change(() => setLang(e.target.value))} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <select value={lang} onChange={(e) => change(() => setLang(e.target.value))} className={inputClass}>
           <option value="">All languages</option>
           {Object.entries(LANG_LABEL).map(([k, v]) => (
             <option key={k} value={k}>{v}</option>
@@ -84,7 +76,7 @@ export default function ConversationsPage() {
 
       <Card className="overflow-x-auto">
         {!data ? (
-          <p className="p-6 text-sm text-slate-500">Loading…</p>
+          <div className="p-6"><Loading /></div>
         ) : data.rows.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">{tab === "backlog" ? "Every NDR has been contacted." : "No conversations here yet. New NDRs are picked up from the TMS automatically, or start one from Not contacted."}</p>
         ) : data.view === "backlog" ? (

@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { postJson } from "@/components/hooks";
-import { Button, Card, cx, LANG_LABEL, Logo, REASON_LABEL } from "@/components/ui";
+import { Button, Card, cx, inputClass, LANG_LABEL, Logo, REASON_LABEL } from "@/components/ui";
+import { LANGS, REASON_CODES, type Lang, type ReasonCode } from "@/lib/agent/types";
 
-const HINTS: Record<string, string> = {
+const HINTS: Record<ReasonCode, string> = {
   CUSTOMER_NOT_REACHABLE: "Try: \"kal shaam ko bhej do\", then \"haan\"",
   ADDRESS_ISSUE: "Try: \"Flat 12B, Lotus Apartments near City Mall, 560034\"",
   FUTURE_DELIVERY_REQUESTED: "Try: \"Monday morning\", then change your mind to evening",
@@ -13,10 +14,19 @@ const HINTS: Record<string, string> = {
   COD_NOT_READY: "Try: \"can I pay online?\" to get a payment link",
 };
 
+/** A selectable option button (reason / language). */
+function Choice({ selected, onClick, className, children }: { selected: boolean; onClick: () => void; className?: string; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} className={cx("rounded-lg border px-3 py-2", selected ? "border-brand-600 bg-brand-50 text-brand-800" : "border-slate-200 hover:bg-slate-50", className)}>
+      {children}
+    </button>
+  );
+}
+
 export default function TryPage() {
   const router = useRouter();
-  const [reason, setReason] = useState("CUSTOMER_NOT_REACHABLE");
-  const [language, setLanguage] = useState("hinglish");
+  const [reason, setReason] = useState<ReasonCode>("CUSTOMER_NOT_REACHABLE");
+  const [language, setLanguage] = useState<Lang>("hinglish");
   const [name, setName] = useState("Priya Sharma");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -43,27 +53,27 @@ export default function TryPage() {
           <div>
             <div className="mb-1.5 text-slate-600">Why did the delivery fail?</div>
             <div className="grid grid-cols-2 gap-2">
-              {Object.entries(REASON_LABEL).map(([k, v]) => (
-                <button key={k} onClick={() => setReason(k)} className={cx("rounded-lg border px-3 py-2 text-left", reason === k ? "border-brand-600 bg-brand-50 text-brand-800" : "border-slate-200 hover:bg-slate-50")}>
-                  {v}
-                </button>
+              {REASON_CODES.map((r) => (
+                <Choice key={r} selected={reason === r} onClick={() => setReason(r)} className="text-left">
+                  {REASON_LABEL[r]}
+                </Choice>
               ))}
             </div>
           </div>
           <div>
             <div className="mb-1.5 text-slate-600">Customer&apos;s language</div>
             <div className="flex flex-wrap gap-2">
-              {Object.entries(LANG_LABEL).map(([k, v]) => (
-                <button key={k} onClick={() => setLanguage(k)} className={cx("rounded-lg border px-3 py-2", language === k ? "border-brand-600 bg-brand-50 text-brand-800" : "border-slate-200 hover:bg-slate-50")}>
-                  {v}
-                </button>
+              {LANGS.map((l) => (
+                <Choice key={l} selected={language === l} onClick={() => setLanguage(l)}>
+                  {LANG_LABEL[l]}
+                </Choice>
               ))}
             </div>
             <p className="mt-1.5 text-xs text-slate-500">You can reply in any language. The agent switches to match you.</p>
           </div>
           <label className="block">
             <div className="mb-1.5 text-slate-600">Customer name</div>
-            <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-brand-600" />
+            <input value={name} onChange={(e) => setName(e.target.value)} className={`w-full ${inputClass}`} />
           </label>
           <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{HINTS[reason]}</p>
           {error && <p className="text-rose-600">{error}</p>}

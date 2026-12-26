@@ -52,8 +52,10 @@ flowchart LR
 | `src/lib/tms/` | **Talking to the courier system:** `client.ts` (retries, pagination), `limiter.ts` (max 28 calls/min), `writeback.ts` (exactly-once writes) |
 | `src/lib/service/` | **Glue between the brain, the database and the outside world:** `conversations.ts` (start a chat, handle a message, send, write), `worker.ts` (background jobs), `lock.ts`, `channels.ts` (Telegram), `ops.ts` (console queries and metrics) |
 | `src/lib/db/schema.ts` | The 10 database tables |
-| `src/app/api/` | HTTP endpoints: grader hooks, customer chat, Telegram webhook, ops console |
+| `src/lib/agent/types.ts` | Shared lists (languages, slots, reasons, actions, stages). Types, zod checks and UI labels are all built from these, so a new language or action is added in one place |
+| `src/app/api/` | HTTP endpoints: grader hooks, customer chat, Telegram webhook, ops console. Each one is thin: parse with zod (`src/lib/http.ts` helpers), call one service function, return JSON |
 | `src/app/` (pages) | `/` home, `/try` demo, `/chat/[token]` customer chat, `/ops/*` ops console |
+| `src/components/ui.tsx`, `src/lib/api-types.ts` | Shared UI pieces (cards, page header, inputs, status pills, labels, date formats). Page data types come straight from the server functions, so a page can't drift from its API |
 | `tests/`, `scripts/eval.ts` | Unit tests (including a fake TMS that fails on purpose) and the 300-conversation eval |
 
 **The key design idea:** the agent engine is a pure function. It gets the conversation so far plus the new message, and returns the new state and the replies. Whenever it needs the outside world (TMS, Gemini, pincode check), it calls a function it was handed, called a **port**. That's why the engine can be tested and evaluated on 300 chats without a database or network.

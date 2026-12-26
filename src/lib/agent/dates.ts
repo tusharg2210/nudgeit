@@ -2,7 +2,7 @@ import { TZDate } from "@date-fns/tz";
 import { addDays, differenceInCalendarDays, format, getDay } from "date-fns";
 import type { Lang, Slot } from "./types";
 
-export const IST = "Asia/Kolkata";
+const IST = "Asia/Kolkata";
 export const MAX_DAYS_AHEAD = 3;
 
 /** YYYY-MM-DD for a date in IST. */
@@ -45,12 +45,12 @@ export function nextAllowed(ymd: string, now: Date): string | null {
 }
 
 /** Current hour in IST (0-23). */
-export function istHour(now: Date): number {
+function istHour(now: Date): number {
   return new TZDate(now.getTime(), IST).getHours();
 }
 
 /** Slot windows (end hour). A slot for today is only offered if it hasn't ended yet. */
-export const SLOT_END: Record<Slot, number> = { morning: 12, afternoon: 16, evening: 20 };
+const SLOT_END: Record<Slot, number> = { morning: 12, afternoon: 16, evening: 20 };
 
 export function slotStillOpen(ymd: string, slot: Slot, now: Date): boolean {
   if (daysFromToday(ymd, now) > 0) return true;
